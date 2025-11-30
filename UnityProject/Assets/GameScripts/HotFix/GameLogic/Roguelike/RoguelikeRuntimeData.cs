@@ -80,6 +80,11 @@ namespace GameLogic.Roguelike
         /// </summary>
         public Transform PlayerTransform { get; set; }
 
+        /// <summary>
+        /// 玩家实体 ID（Entity 模块集成）。
+        /// </summary>
+        public int PlayerEntityId { get; set; }
+
         #endregion
 
         #region 战斗统计
@@ -162,6 +167,7 @@ namespace GameLogic.Roguelike
             PlayerMoveSpeed = 5f;
             PlayerPosition = Vector3.zero;
             PlayerTransform = null;
+            PlayerEntityId = 0;
 
             KillCount = 0;
             TotalDamageDealt = 0;
@@ -188,6 +194,7 @@ namespace GameLogic.Roguelike
         public float MoveSpeed { get; set; }
         public Vector3 Position { get; set; }
         public GameObject GameObject { get; set; }
+        public int EntityId { get; set; } // Entity模块集成
         public bool IsDead => CurrentHp <= 0;
     }
 }

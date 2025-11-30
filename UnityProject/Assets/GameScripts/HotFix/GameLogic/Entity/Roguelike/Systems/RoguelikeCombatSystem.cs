@@ -1,23 +1,26 @@
 using System.Collections.Generic;
 using TEngine;
 using UnityEngine;
+using GameLogic.Entity;
+using GameLogic.Entity.Roguelike.Components;
 
-namespace GameLogic.Entity.Roguelike
+namespace GameLogic.Entity.Roguelike.Systems
 {
     /// <summary>
     /// Roguelike 战斗系统。
     /// 处理战斗相关逻辑，包括攻击冷却、伤害计算等。
     /// </summary>
-    public class RoguelikeCombatSystem : SystemBase
+    public class RoguelikeCombatSystem : UpdateSystemBase
     {
         private readonly List<EntityBase> _combatEntities = new List<EntityBase>();
 
-        public override void OnInit()
+        public override void Initialize(EntityWorld world)
         {
+            base.Initialize(world);
             // 初始化
         }
 
-        public override void OnUpdate(float deltaTime)
+        public override void Update(float deltaTime)
         {
             _combatEntities.Clear();
 
@@ -27,7 +30,7 @@ namespace GameLogic.Entity.Roguelike
             {
                 if (entity.HasComponent<CombatComponent>())
                 {
-                    _combatEntities.Add(entity);
+                    _combatEntities.Add(entity as EntityBase);
                 }
             }
 
@@ -80,7 +83,7 @@ namespace GameLogic.Entity.Roguelike
             attackerCombat.DoAttack();
 
             // 造成伤害
-            float actualDamage = targetHealth.TakeDamage(damage);
+            int actualDamage = targetHealth.TakeDamage((int)damage);
 
             // 发送攻击事件
             GameEvent.Send(RoguelikeCombatEventDefined.OnAttackPerformed, attackerId, targetId, actualDamage, isCritical);
@@ -143,7 +146,7 @@ namespace GameLogic.Entity.Roguelike
                 float distance = Vector3.Distance(transform.Position, otherTransform.Position);
                 if (distance <= range)
                 {
-                    result.Add(other);
+                    result.Add(other as EntityBase);
                 }
             }
 
@@ -180,16 +183,17 @@ namespace GameLogic.Entity.Roguelike
                 if (distance < nearestDistance)
                 {
                     nearestDistance = distance;
-                    nearest = other;
+                    nearest = other as EntityBase;
                 }
             }
 
             return nearest;
         }
 
-        public override void OnDestroy()
+        public override void Cleanup()
         {
             _combatEntities.Clear();
+            base.Cleanup();
         }
     }
 

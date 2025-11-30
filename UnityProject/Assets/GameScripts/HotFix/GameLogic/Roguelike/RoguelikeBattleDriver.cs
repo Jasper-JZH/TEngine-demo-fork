@@ -1,4 +1,5 @@
 using UnityEngine;
+using TEngine;
 
 namespace GameLogic.Roguelike
 {
@@ -24,7 +25,7 @@ namespace GameLogic.Roguelike
         private void Update()
         {
             // 驱动战斗系统更新
-            RoguelikeBattleSystem.Instance?.Update();
+            RoguelikeBattleSystem.Instance?.Update(Time.deltaTime);
         }
 
         private void OnDestroy()

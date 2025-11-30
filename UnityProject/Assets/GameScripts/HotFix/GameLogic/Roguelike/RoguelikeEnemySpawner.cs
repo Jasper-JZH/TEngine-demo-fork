@@ -2,6 +2,11 @@ using System.Collections.Generic;
 using TEngine;
 using UnityEngine;
 using GameLogic.Roguelike.Config;
+using GameLogic.Entity;
+using GameLogic.Entity.Roguelike;
+using GameLogic.Entity.Roguelike.Factory;
+using GameLogic.Entity.Roguelike.Integration;
+using GameLogic.Entity.Roguelike.Components;
 
 namespace GameLogic.Roguelike
 {
@@ -14,6 +19,9 @@ namespace GameLogic.Roguelike
         private RoguelikeRuntimeData _runtimeData;
         private RoguelikeLevelSystem _levelSystem;
         private RoguelikeLevelConfigData _levelConfig;
+        private EntityWorld _entityWorld;
+        private RoguelikeEntityIntegrationManager _integrationManager;
+        private bool _useEntityModule;
 
         private float _spawnTimer;
         private Transform _enemyContainer;
@@ -27,13 +35,50 @@ namespace GameLogic.Roguelike
         /// <param name="runtimeData">运行时数据</param>
         /// <param name="levelSystem">关卡系统</param>
         /// <param name="enemyContainer">敌人容器 Transform</param>
-        public void Initialize(RoguelikeRuntimeData runtimeData, RoguelikeLevelSystem levelSystem, Transform enemyContainer)
+        public void Initialize(RoguelikeRuntimeData runtimeData, RoguelikeLevelSystem levelSystem, Transform enemyContainer, bool useEntityModule = true)
         {
             _runtimeData = runtimeData;
             _levelSystem = levelSystem;
             _levelConfig = levelSystem.GetLevelConfig();
             _enemyContainer = enemyContainer;
             _spawnTimer = 0f;
+            _useEntityModule = useEntityModule;
+
+            // 获取 Entity World 引用
+            if (useEntityModule)
+            {
+                // 尝试获取集成管理器
+                if (RoguelikeEntityIntegrationManager.IsValid)
+                {
+                    _integrationManager = RoguelikeEntityIntegrationManager.Instance;
+                    if (_integrationManager.IsIntegrationEnabled)
+                    {
+                        Log.Info("[RoguelikeEnemySpawner] 使用Entity模块模式");
+                        return;
+                    }
+                }
+
+                // 回退到原有方式获取 Entity World
+                if (runtimeData.PlayerEntityId != 0)
+                {
+                    // 通过 RoguelikeBattleSystem 获取 Entity World
+                    var battleSystem = RoguelikeBattleSystem.Instance;
+                    if (battleSystem != null)
+                    {
+                        // 使用反射获取私有字段（临时方案）
+                        var field = typeof(RoguelikeBattleSystem).GetField("_entityWorld",
+                            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                        if (field != null)
+                        {
+                            _entityWorld = field.GetValue(battleSystem) as EntityWorld;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                Log.Info("[RoguelikeEnemySpawner] 使用传统模式");
+            }
 
             Log.Info("[RoguelikeEnemySpawner] 初始化完成");
         }
@@ -76,7 +121,39 @@ namespace GameLogic.Roguelike
             // 计算敌人血量（应用难度倍率）
             int enemyHp = Mathf.RoundToInt(enemyConfig.BaseHp * _levelSystem.CurrentEnemyHpMultiplier);
 
-            // 创建敌人实例数据
+            // 使用 Entity 模块创建敌人
+            if (_useEntityModule && _integrationManager != null && _integrationManager.IsIntegrationEnabled)
+            {
+                SpawnEnemyWithEntityModule(enemyConfig, spawnPosition, enemyHp);
+            }
+            // 使用原有 Entity 系统创建敌人
+            else if (_entityWorld != null)
+            {
+                SpawnEnemyWithEntityWorld(enemyConfig, spawnPosition, enemyHp);
+            }
+            // 使用传统方式创建敌人
+            else
+            {
+                SpawnEnemyTraditional(enemyConfig, spawnPosition, enemyHp);
+            }
+        }
+
+        /// <summary>
+        /// 使用Entity模块创建敌人。
+        /// </summary>
+        private void SpawnEnemyWithEntityModule(RoguelikeEnemyConfigData enemyConfig, Vector3 spawnPosition, int enemyHp)
+        {
+            // 使用集成管理器创建敌人实体
+            var enemyEntity = _integrationManager.CreateEnemy(
+                enemyConfig.EnemyId,
+                spawnPosition,
+                enemyHp,
+                enemyConfig.BaseDamage,
+                2f, // 默认防御力
+                enemyConfig.MoveSpeed
+            );
+
+            // 创建敌人实例数据（用于兼容现有系统）
             var enemyInstance = new RoguelikeEnemyInstance
             {
                 EnemyId = enemyConfig.EnemyId,
@@ -84,19 +161,70 @@ namespace GameLogic.Roguelike
                 MaxHp = enemyHp,
                 MoveSpeed = enemyConfig.MoveSpeed,
                 Position = spawnPosition,
-                GameObject = null // 将在加载 Prefab 后设置
+                GameObject = null, // 将在加载 Prefab 后设置
+                EntityId = enemyEntity.EntityId // 添加EntityId引用
             };
 
             // 加载并实例化敌人 Prefab
-            // TODO: 【待补充敌人 Prefab】
-            // 当前 MVP 阶段使用简单的 Cube 作为占位
-            SpawnEnemyGameObject(enemyInstance, enemyConfig);
+            SpawnEnemyGameObject(enemyInstance, enemyConfig, enemyEntity);
+        }
+
+        /// <summary>
+        /// 使用EntityWorld创建敌人。
+        /// </summary>
+        private void SpawnEnemyWithEntityWorld(RoguelikeEnemyConfigData enemyConfig, Vector3 spawnPosition, int enemyHp)
+        {
+            var enemyEntity = RoguelikeEntityFactory.CreateEnemy(
+                _entityWorld,
+                enemyConfig.EnemyId,
+                spawnPosition,
+                enemyHp,
+                enemyConfig.BaseDamage,
+                2f, // 默认防御力
+                enemyConfig.MoveSpeed
+            );
+
+            // 创建敌人实例数据（用于兼容现有系统）
+            var enemyInstance = new RoguelikeEnemyInstance
+            {
+                EnemyId = enemyConfig.EnemyId,
+                CurrentHp = enemyHp,
+                MaxHp = enemyHp,
+                MoveSpeed = enemyConfig.MoveSpeed,
+                Position = spawnPosition,
+                GameObject = null, // 将在加载 Prefab 后设置
+                EntityId = enemyEntity.EntityId // 添加EntityId引用
+            };
+
+            // 加载并实例化敌人 Prefab
+            SpawnEnemyGameObject(enemyInstance, enemyConfig, enemyEntity);
+        }
+
+        /// <summary>
+        /// 使用传统方式创建敌人。
+        /// </summary>
+        private void SpawnEnemyTraditional(RoguelikeEnemyConfigData enemyConfig, Vector3 spawnPosition, int enemyHp)
+        {
+            // 创建敌人实例数据（用于兼容现有系统）
+            var enemyInstance = new RoguelikeEnemyInstance
+            {
+                EnemyId = enemyConfig.EnemyId,
+                CurrentHp = enemyHp,
+                MaxHp = enemyHp,
+                MoveSpeed = enemyConfig.MoveSpeed,
+                Position = spawnPosition,
+                GameObject = null, // 将在加载 Prefab 后设置
+                EntityId = 0 // 传统模式下没有EntityId
+            };
+
+            // 加载并实例化敌人 Prefab
+            SpawnEnemyGameObject(enemyInstance, enemyConfig, null);
         }
 
         /// <summary>
         /// 生成敌人 GameObject。
         /// </summary>
-        private async void SpawnEnemyGameObject(RoguelikeEnemyInstance enemyInstance, RoguelikeEnemyConfigData config)
+        private async void SpawnEnemyGameObject(RoguelikeEnemyInstance enemyInstance, RoguelikeEnemyConfigData config, EntityBase enemyEntity)
         {
             // TODO: 【待补充敌人 Prefab 路径】
             // 正式版本应使用: var go = await GameModule.Resource.LoadGameObjectAsync(config.PrefabPath, _enemyContainer);
@@ -115,10 +243,23 @@ namespace GameLogic.Roguelike
                 renderer.material.color = Color.red;
             }
 
+            // 绑定 GameObject 到 Entity（如果有Entity）
+            if (enemyEntity != null)
+            {
+                if (_useEntityModule && _integrationManager != null)
+                {
+                    _integrationManager.BindGameObjectToEntity(enemyEntity, go);
+                }
+                else
+                {
+                    RoguelikeEntityFactory.BindGameObject(enemyEntity, go);
+                }
+            }
+
             // 添加敌人行为组件
             // TODO: 【待补充 RoguelikeEnemy 组件脚本】
             var enemyBehaviour = go.AddComponent<RoguelikeEnemyBehaviour>();
-            enemyBehaviour.Initialize(enemyInstance, this);
+            enemyBehaviour.Initialize(enemyInstance, this, enemyEntity);
 
             enemyInstance.GameObject = go;
             _runtimeData.AliveEnemies.Add(enemyInstance);
@@ -166,6 +307,39 @@ namespace GameLogic.Roguelike
             // 派发经验变化事件（由 UpgradeSystem 监听处理）
             GameEvent.Send(RoguelikeEventDefined.OnRoguelikePlayerExpChanged, config.ExpReward);
 
+            // 使用Entity模块创建拾取物
+            if (_useEntityModule && _integrationManager != null && _integrationManager.IsIntegrationEnabled)
+            {
+                var pickupEntity = _integrationManager.FactoryManager.CreatePickupFromEnemy(
+                    enemyInstance.Position,
+                    _levelSystem.CurrentLevel,
+                    config.DropChance
+                );
+
+                // 如果创建了拾取物，创建对应的GameObject
+                if (pickupEntity != null)
+                {
+                    var pickupComponent = pickupEntity.GetComponent<PickupComponent>();
+                    if (pickupComponent != null)
+                    {
+                        _integrationManager.FactoryManager.CreatePickupGameObject(pickupEntity, pickupComponent.GetPickupType(), _enemyContainer);
+                    }
+                }
+            }
+
+            // 销毁Entity（如果有EntityId）
+            if (enemyInstance.EntityId != 0)
+            {
+                if (_useEntityModule && _integrationManager != null)
+                {
+                    _integrationManager.DestroyEntity(enemyInstance.EntityId);
+                }
+                else if (_entityWorld != null)
+                {
+                    _entityWorld.DestroyEntity(enemyInstance.EntityId);
+                }
+            }
+
             // 销毁 GameObject
             // TODO: 【待补充对象池回收】
             if (enemyInstance.GameObject != null)
@@ -203,6 +377,8 @@ namespace GameLogic.Roguelike
             _levelSystem = null;
             _levelConfig = null;
             _enemyContainer = null;
+            _entityWorld = null;
+            _integrationManager = null;
         }
     }
 
@@ -214,6 +390,8 @@ namespace GameLogic.Roguelike
     {
         private RoguelikeEnemyInstance _instance;
         private RoguelikeEnemySpawner _spawner;
+        private EntityBase _enemyEntity;
+        private RoguelikeEntityIntegrationManager _integrationManager;
         private Transform _playerTransform;
 
         /// <summary>
@@ -224,10 +402,17 @@ namespace GameLogic.Roguelike
         /// <summary>
         /// 初始化敌人行为。
         /// </summary>
-        public void Initialize(RoguelikeEnemyInstance instance, RoguelikeEnemySpawner spawner)
+        public void Initialize(RoguelikeEnemyInstance instance, RoguelikeEnemySpawner spawner, EntityBase enemyEntity)
         {
             _instance = instance;
             _spawner = spawner;
+            _enemyEntity = enemyEntity;
+
+            // 获取集成管理器引用
+            if (RoguelikeEntityIntegrationManager.IsValid)
+            {
+                _integrationManager = RoguelikeEntityIntegrationManager.Instance;
+            }
 
             // TODO: 【待补充玩家 Transform 引用获取方式】
             // 当前 MVP 阶段通过 Tag 查找
@@ -248,6 +433,23 @@ namespace GameLogic.Roguelike
             transform.position += direction * _instance.MoveSpeed * Time.deltaTime;
             _instance.Position = transform.position;
 
+            // 更新 Entity 的移动组件
+            if (_enemyEntity != null)
+            {
+                var moveComponent = _enemyEntity.GetComponent<MoveComponent>();
+                if (moveComponent != null)
+                {
+                    moveComponent.Velocity = direction * _instance.MoveSpeed;
+                }
+
+                var transformComponent = _enemyEntity.GetComponent<TransformComponent>();
+                if (transformComponent != null)
+                {
+                    transformComponent.Position = transform.position;
+                    transformComponent.Rotation = transform.rotation;
+                }
+            }
+
             // 面向玩家
             if (direction != Vector3.zero)
             {
@@ -264,6 +466,22 @@ namespace GameLogic.Roguelike
             if (_instance == null || _instance.IsDead) return;
 
             _instance.CurrentHp -= damage;
+
+            // 如果有Entity，也更新Entity的生命值组件
+            if (_enemyEntity != null)
+            {
+                var healthComponent = _enemyEntity.GetComponent<HealthComponent>();
+                if (healthComponent != null)
+                {
+                    healthComponent.CurrentHp = _instance.CurrentHp;
+                    
+                    // 发送伤害事件
+                    if (_integrationManager != null)
+                    {
+                        _integrationManager.SendEntityDamageEvent(0, _enemyEntity.EntityId, damage);
+                    }
+                }
+            }
 
             if (_instance.CurrentHp <= 0)
             {
@@ -284,6 +502,8 @@ namespace GameLogic.Roguelike
         {
             _instance = null;
             _spawner = null;
+            _enemyEntity = null;
+            _integrationManager = null;
             _playerTransform = null;
         }
     }

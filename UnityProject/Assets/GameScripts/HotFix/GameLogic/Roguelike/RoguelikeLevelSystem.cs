@@ -29,6 +29,11 @@ namespace GameLogic.Roguelike
         public float CurrentEnemyHpMultiplier => _currentEnemyHpMultiplier;
 
         /// <summary>
+        /// 当前等级（基于波次计算）。
+        /// </summary>
+        public int CurrentLevel => _waveIndex + 1;
+
+        /// <summary>
         /// 初始化关卡系统。
         /// </summary>
         /// <param name="runtimeData">运行时数据</param>

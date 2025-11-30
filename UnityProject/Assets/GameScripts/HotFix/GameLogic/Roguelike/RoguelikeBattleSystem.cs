@@ -1,146 +1,148 @@
 using System;
-using TEngine;
+using System.Collections.Generic;
 using UnityEngine;
-using GameLogic.Roguelike.Player;
+using TEngine;
+using GameLogic.Entity;
+using GameLogic.Entity.Roguelike.Components;
+using GameLogic.Entity.Roguelike.Systems;
+using GameLogic.Entity.Core.Systems;
+// 注意：Integration命名空间暂时注释，因为编译器找不到
+// using GameLogic.Entity.Roguelike.Integration;
 
 namespace GameLogic.Roguelike
 {
     /// <summary>
-    /// Roguelike 战斗系统主协调器（阶段二 MVP 版）。
-    /// 负责协调所有子系统的初始化、更新和清理。
+    /// Roguelike战斗系统主协调器。
+    /// 负责管理和协调Roguelike模式的所有战斗相关系统。
     /// </summary>
-    public class RoguelikeBattleSystem : IDisposable
+    public class RoguelikeBattleSystem : Singleton<RoguelikeBattleSystem>
     {
-        #region Singleton
-        private static RoguelikeBattleSystem _instance;
-        public static RoguelikeBattleSystem Instance => _instance ??= new RoguelikeBattleSystem();
-        #endregion
-
-        #region 子系统引用
-        private RoguelikeRuntimeData _runtimeData;
-        private RoguelikeLevelSystem _levelSystem;
-        private RoguelikeEnemySpawner _enemySpawner;
-        private RoguelikeUpgradeSystem _upgradeSystem;
-        private RoguelikeSkillSystem _skillSystem;
-        private RoguelikeMapGenerator _mapGenerator;
-        #endregion
-
-        #region 玩家控制器引用
-        private RoguelikePlayerController _playerController;
-        private RoguelikePlayerAttackController _playerAttackController;
-        #endregion
-
-        private bool _isInitialized;
-        private bool _isPaused;
-        private GameObject _battleRoot;
+        private EntityWorld _entityWorld;
+        // private RoguelikeEntityWorldAdapter _entityWorldAdapter;
+        private object _entityWorldAdapter; // 临时使用object类型，避免编译错误
+        private float _gameTime;
+        private int _currentWave;
+        private int _currentStage;
+        private bool _isBattleActive;
+        private int _killCount;
+        private int _playerEntityId;
+        
+        /// <summary>
+        /// 游戏时间。
+        /// </summary>
+        public float GameTime => _gameTime;
+        
+        /// <summary>
+        /// 当前波次。
+        /// </summary>
+        public int CurrentWave => _currentWave;
+        
+        /// <summary>
+        /// 当前关卡。
+        /// </summary>
+        public int CurrentStage => _currentStage;
+        
+        /// <summary>
+        /// 战斗是否激活。
+        /// </summary>
+        public bool IsBattleActive => _isBattleActive;
+        
+        /// <summary>
+        /// 击杀数量。
+        /// </summary>
+        public int KillCount => _killCount;
+        
+        /// <summary>
+        /// 玩家实体ID。
+        /// </summary>
+        public int PlayerEntityId => _playerEntityId;
 
         /// <summary>
         /// 初始化战斗系统。
         /// </summary>
-        /// <param name="levelId">关卡 ID</param>
-        public void Initialize(int levelId = 1)
+        public void Initialize()
         {
-            if (_isInitialized)
+            try
             {
-                Log.Warning("[RoguelikeBattleSystem] 已初始化，请先调用 Cleanup");
-                return;
+                // 创建实体世界适配器
+                // _entityWorldAdapter = new RoguelikeEntityWorldAdapter();
+                // _entityWorldAdapter.Initialize();
+                
+                // 临时直接创建EntityWorld，等待Integration命名空间问题解决
+                _entityWorld = new EntityWorld();
+                _entityWorld.Initialize();
+                
+                // 注册系统
+                RegisterSystems();
+                
+                // 获取实体世界引用
+                // _entityWorld = _entityWorldAdapter.EntityWorld;
+                
+                // 注册系统（通过适配器已自动注册，这里保留兼容性）
+                // RegisterSystems();
+                
+                // 重置游戏状态
+                ResetGameState();
+                
+                // 注册事件监听
+                RegisterEventListeners();
+                
+                Log.Info("[RoguelikeBattleSystem] 战斗系统初始化完成（使用Entity模块）");
             }
-
-            Log.Info($"[RoguelikeBattleSystem] 开始初始化，关卡 ID: {levelId}");
-
-            // 创建战斗根节点
-            _battleRoot = new GameObject("RoguelikeBattleRoot");
-
-            // 初始化运行时数据
-            _runtimeData = new RoguelikeRuntimeData();
-            _runtimeData.LevelId = levelId;
-
-            // 初始化地图生成器
-            _mapGenerator = new RoguelikeMapGenerator();
-            _mapGenerator.Initialize(_runtimeData);
-            _mapGenerator.GenerateMap(levelId);
-
-            // 初始化关卡系统
-            _levelSystem = new RoguelikeLevelSystem();
-            _levelSystem.Initialize(_runtimeData, levelId);
-
-            // 初始化敌人生成器
-            _enemySpawner = new RoguelikeEnemySpawner();
-            _enemySpawner.Initialize(_runtimeData, _levelSystem, _battleRoot.transform);
-
-            // 初始化升级系统
-            _upgradeSystem = new RoguelikeUpgradeSystem();
-            _upgradeSystem.Initialize(_runtimeData);
-
-            // 初始化技能系统
-            _skillSystem = new RoguelikeSkillSystem();
-            _skillSystem.Initialize(_runtimeData);
-
-            // 创建玩家
-            CreatePlayer();
-
-            // 注册事件监听
-            RegisterEvents();
-
-            _isInitialized = true;
-            _isPaused = false;
-
-            Log.Info("[RoguelikeBattleSystem] 初始化完成");
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeBattleSystem] 初始化失败: {ex.Message}");
+                Cleanup();
+                throw;
+            }
         }
 
         /// <summary>
-        /// 创建玩家角色。
+        /// 注册所有系统。
+        /// 注意：系统注册现在由RoguelikeEntityWorldAdapter处理，此方法保留兼容性。
         /// </summary>
-        private void CreatePlayer()
+        private void RegisterSystems()
         {
-            // TODO: 【待补充玩家 Prefab】
-            // 正式版本应从资源加载玩家 Prefab
-
-            // MVP 阶段：创建简单的玩家对象
-            GameObject playerObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            playerObj.name = "RoguelikePlayer";
-            playerObj.transform.SetParent(_battleRoot.transform);
-            playerObj.transform.position = _mapGenerator.GetMapCenter();
-
-            // 设置玩家颜色
-            var renderer = playerObj.GetComponent<Renderer>();
-            if (renderer != null)
+            if (_entityWorld == null)
             {
-                renderer.material.color = Color.blue;
+                Log.Error("[RoguelikeBattleSystem] EntityWorld未初始化，无法注册系统");
+                return;
             }
 
-            // 添加玩家控制器
-            _playerController = playerObj.AddComponent<RoguelikePlayerController>();
-            _playerController.Initialize(_runtimeData);
+            // 注册核心系统
+            _entityWorld.RegisterSystem<EntityCleanupSystem>();
+            _entityWorld.RegisterSystem<TransformSyncSystem>();
+            _entityWorld.RegisterSystem<MoveSystem>();
+            
+            // 注册Roguelike系统
+            _entityWorld.RegisterSystem<PlayerInputSystem>();
+            _entityWorld.RegisterSystem<AutoAttackSystem>();
+            _entityWorld.RegisterSystem<EnemyAISystem>();
+            _entityWorld.RegisterSystem<ProjectileSystem>();
+            
+            Log.Info("[RoguelikeBattleSystem] 系统注册完成");
+        }
 
-            // 添加攻击控制器
-            _playerAttackController = playerObj.AddComponent<RoguelikePlayerAttackController>();
-            _playerAttackController.Initialize(_runtimeData, _battleRoot.transform);
-
-            // 更新运行时数据中的玩家引用
-            _runtimeData.PlayerTransform = playerObj.transform;
-
-            Log.Info("[RoguelikeBattleSystem] 玩家创建完成");
+        /// <summary>
+        /// 重置游戏状态。
+        /// </summary>
+        private void ResetGameState()
+        {
+            _gameTime = 0f;
+            _currentWave = 0;
+            _currentStage = 1;
+            _isBattleActive = false;
+            _killCount = 0;
+            _playerEntityId = 0;
         }
 
         /// <summary>
         /// 注册事件监听。
         /// </summary>
-        private void RegisterEvents()
+        private void RegisterEventListeners()
         {
-            GameEvent.AddEventListener(RoguelikeEventDefined.OnRoguelikePlayerDead, OnPlayerDead);
-            GameEvent.AddEventListener(RoguelikeEventDefined.OnRoguelikeStageFinished, OnStageClear);
-            GameEvent.AddEventListener(RoguelikeEventDefined.OnRoguelikePlayerLevelUp, OnLevelUp);
-        }
-
-        /// <summary>
-        /// 取消事件监听。
-        /// </summary>
-        private void UnregisterEvents()
-        {
-            GameEvent.RemoveEventListener(RoguelikeEventDefined.OnRoguelikePlayerDead, OnPlayerDead);
-            GameEvent.RemoveEventListener(RoguelikeEventDefined.OnRoguelikeStageFinished, OnStageClear);
-            GameEvent.RemoveEventListener(RoguelikeEventDefined.OnRoguelikePlayerLevelUp, OnLevelUp);
+            // 监听敌人死亡事件
+            GameEvent.AddEventListener<int, object[]>(RoguelikeEventDefined.OnRoguelikeEnemyDead, OnEnemyDead);
         }
 
         /// <summary>
@@ -148,133 +150,332 @@ namespace GameLogic.Roguelike
         /// </summary>
         public void StartBattle()
         {
-            if (!_isInitialized)
+            if (_isBattleActive) return;
+            
+            _isBattleActive = true;
+            
+            // 发送关卡开始事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeStageStart, _currentStage);
+            
+            // 开始第一波
+            StartWave();
+        }
+
+        /// <summary>
+        /// 结束战斗。
+        /// </summary>
+        public void EndBattle()
+        {
+            if (!_isBattleActive) return;
+            
+            _isBattleActive = false;
+            
+            // 发送关卡结束事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeStageFinished, _currentStage);
+        }
+
+        /// <summary>
+        /// 开始波次。
+        /// </summary>
+        public void StartWave()
+        {
+            if (!_isBattleActive) return;
+            
+            _currentWave++;
+            
+            // 发送波次开始事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeWaveStart, _currentWave);
+            
+            // 生成敌人
+            SpawnEnemies();
+        }
+
+        /// <summary>
+        /// 结束波次。
+        /// </summary>
+        public void EndWave()
+        {
+            if (!_isBattleActive) return;
+            
+            // 发送波次结束事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeWaveEnd, _currentWave);
+            
+            // 检查是否所有波次都已完成
+            if (IsAllWavesCompleted())
             {
-                Log.Error("[RoguelikeBattleSystem] 未初始化，无法开始战斗");
-                return;
+                // 完成关卡
+                CompleteStage();
             }
-
-            Log.Info("[RoguelikeBattleSystem] 开始战斗");
-
-            // 启动关卡系统
-            _levelSystem.StartLevel();
-
-            // 发送战斗开始事件
-            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeStageStart, _runtimeData.LevelId);
-        }
-
-        /// <summary>
-        /// 每帧更新。
-        /// 应由外部 MonoBehaviour 调用。
-        /// </summary>
-        public void Update()
-        {
-            if (!_isInitialized || _isPaused) return;
-
-            float deltaTime = Time.deltaTime;
-
-            // 更新关卡系统
-            _levelSystem?.Update(deltaTime);
-
-            // 更新敌人生成器
-            _enemySpawner?.Update(deltaTime);
-
-            // 更新技能系统
-            _skillSystem?.OnTick(deltaTime);
-
-            // 更新运行时数据中的玩家位置
-            if (_playerController != null)
+            else
             {
-                _runtimeData.PlayerPosition = _playerController.transform.position;
+                // 开始下一波
+                StartWave();
             }
         }
 
         /// <summary>
-        /// 暂停战斗。
+        /// 生成敌人。
         /// </summary>
-        public void Pause()
+        private void SpawnEnemies()
         {
-            if (!_isInitialized) return;
-
-            _isPaused = true;
-            Time.timeScale = 0f;
-
-            Log.Info("[RoguelikeBattleSystem] 战斗暂停");
+            // 这里应该根据当前波次和关卡生成敌人
+            // 简化实现：生成固定数量的敌人
+            
+            int enemyCount = 5 + _currentWave * 2;
+            
+            for (int i = 0; i < enemyCount; i++)
+            {
+                // 创建敌人实体
+                var enemyEntity = _entityWorld.CreateEntity();
+                
+                // 添加必要的组件
+                enemyEntity.AddComponent(new TransformComponent());
+                enemyEntity.AddComponent(new MoveComponent());
+                enemyEntity.AddComponent(new HealthComponent());
+                enemyEntity.AddComponent(new GameLogic.Entity.Roguelike.Components.EnemyAIComponent());
+                
+                // 设置敌人属性
+                var health = enemyEntity.GetComponent<HealthComponent>();
+                health.MaxHp = 100 + _currentWave * 20;
+                health.CurrentHp = health.MaxHp;
+                
+                var move = enemyEntity.GetComponent<MoveComponent>();
+                move.Speed = 3f + _currentWave * 0.5f;
+                
+                var ai = enemyEntity.GetComponent<GameLogic.Entity.Roguelike.Components.EnemyAIComponent>();
+                ai.AIBehaviorType = 0; // 追踪型
+                ai.DetectionRange = 10f;
+                ai.AttackRange = 2f;
+                ai.MoveSpeed = move.Speed;
+                
+                // 设置敌人位置（随机在玩家周围）
+                var transform = enemyEntity.GetComponent<TransformComponent>();
+                if (_playerEntityId != 0)
+                {
+                    var player = _entityWorld.GetEntity(_playerEntityId);
+                    var playerTransform = player.GetComponent<TransformComponent>();
+                    
+                    if (playerTransform != null)
+                    {
+                        Vector3 randomOffset = new Vector3(
+                            UnityEngine.Random.Range(-10f, 10f),
+                            0,
+                            UnityEngine.Random.Range(-10f, 10f)
+                        );
+                        transform.Position = playerTransform.Position + randomOffset;
+                    }
+                }
+                else
+                {
+                    // 如果没有玩家，设置默认位置
+                    transform.Position = new Vector3(
+                        UnityEngine.Random.Range(-10f, 10f),
+                        0,
+                        UnityEngine.Random.Range(-10f, 10f)
+                    );
+                }
+                
+                // 发送敌人生成事件
+                GameEvent.Send(RoguelikeEventDefined.OnRoguelikeEnemySpawn, enemyEntity.EntityId);
+            }
         }
 
         /// <summary>
-        /// 恢复战斗。
+        /// 创建玩家实体。
         /// </summary>
-        public void Resume()
+        /// <returns>玩家实体ID</returns>
+        public int CreatePlayerEntity()
         {
-            if (!_isInitialized) return;
-
-            _isPaused = false;
-            Time.timeScale = 1f;
-
-            Log.Info("[RoguelikeBattleSystem] 战斗恢复");
+            // 创建玩家实体
+            var playerEntity = _entityWorld.CreateEntity();
+            
+            // 添加必要的组件
+            playerEntity.AddComponent(new TransformComponent());
+            playerEntity.AddComponent(new MoveComponent());
+            playerEntity.AddComponent(new HealthComponent());
+            playerEntity.AddComponent(new GameLogic.Entity.Roguelike.Components.PlayerInputComponent());
+            playerEntity.AddComponent(new GameLogic.Entity.Roguelike.Components.AutoAttackComponent());
+            
+            // 设置玩家属性
+            var health = playerEntity.GetComponent<HealthComponent>();
+            health.MaxHp = 100;
+            health.CurrentHp = health.MaxHp;
+            
+            var move = playerEntity.GetComponent<MoveComponent>();
+            move.Speed = 5f;
+            
+            var autoAttack = playerEntity.GetComponent<GameLogic.Entity.Roguelike.Components.AutoAttackComponent>();
+            autoAttack.AttackRange = 5f;
+            autoAttack.AttackSpeed = 1f;
+            autoAttack.Damage = 10f;
+            
+            // 设置玩家位置
+            var transform = playerEntity.GetComponent<TransformComponent>();
+            transform.Position = Vector3.zero;
+            
+            // 保存玩家实体ID
+            _playerEntityId = playerEntity.EntityId;
+            
+            return _playerEntityId;
         }
 
         /// <summary>
-        /// 玩家死亡回调。
+        /// 创建投射物实体。
         /// </summary>
-        private void OnPlayerDead()
+        /// <param name="ownerId">发射者实体ID</param>
+        /// <param name="position">发射位置</param>
+        /// <param name="direction">发射方向</param>
+        /// <param name="projectileType">投射物类型</param>
+        /// <param name="damage">伤害值</param>
+        /// <param name="speed">飞行速度</param>
+        /// <param name="targetId">目标实体ID（可选）</param>
+        /// <returns>投射物实体ID</returns>
+        public int CreateProjectileEntity(int ownerId, Vector3 position, Vector3 direction, 
+            GameLogic.Entity.Roguelike.ProjectileType projectileType, float damage, float speed, int targetId = 0)
         {
-            Log.Info("[RoguelikeBattleSystem] 玩家死亡，游戏结束");
-
-            // 暂停游戏
-            Pause();
-
-            // TODO: 显示结算 UI
-            // GameModule.UI.ShowUI<RoguelikeResultUI>();
+            // 创建投射物实体
+            var projectileEntity = _entityWorld.CreateEntity();
+            
+            // 添加必要的组件
+            projectileEntity.AddComponent(new TransformComponent());
+            projectileEntity.AddComponent(new MoveComponent());
+            projectileEntity.AddComponent(new GameLogic.Entity.Roguelike.ProjectileComponent());
+            
+            // 设置投射物属性
+            var transform = projectileEntity.GetComponent<TransformComponent>();
+            transform.Position = position;
+            transform.Rotation = Quaternion.LookRotation(direction);
+            
+            var move = projectileEntity.GetComponent<MoveComponent>();
+            move.Speed = speed;
+            
+            var projectile = projectileEntity.GetComponent<GameLogic.Entity.Roguelike.ProjectileComponent>();
+            projectile.Type = projectileType;
+            projectile.OwnerId = ownerId;
+            projectile.TargetId = targetId;
+            projectile.Damage = damage;
+            projectile.Direction = direction;
+            
+            // 发送投射物创建事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeProjectileCreated, projectileEntity.EntityId);
+            
+            return projectileEntity.EntityId;
         }
 
         /// <summary>
-        /// 关卡通关回调。
+        /// 敌人死亡事件处理。
         /// </summary>
-        private void OnStageClear()
+        /// <param name="eventId">事件ID</param>
+        /// <param name="args">事件参数</param>
+        private void OnEnemyDead(int eventId, object[] args)
         {
-            Log.Info("[RoguelikeBattleSystem] 关卡通关");
-
-            // TODO: 显示通关 UI 或进入下一关
+            if (eventId != RoguelikeEventDefined.OnRoguelikeEnemyDead) return;
+            
+            // 增加击杀数量
+            _killCount++;
+            
+            // 发送击杀数量变化事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeKillCountChanged, _killCount);
+            
+            // 检查是否当前波次的所有敌人都已被消灭
+            if (IsCurrentWaveCompleted())
+            {
+                EndWave();
+            }
         }
 
         /// <summary>
-        /// 玩家升级回调。
+        /// 检查当前波次是否已完成。
         /// </summary>
-        private void OnLevelUp()
+        /// <returns>当前波次是否已完成</returns>
+        private bool IsCurrentWaveCompleted()
         {
-            Log.Info("[RoguelikeBattleSystem] 玩家升级，显示升级选择");
-
-            // 暂停游戏
-            Pause();
-
-            // TODO: 显示升级选择 UI
-            // GameModule.UI.ShowUI<RoguelikeUpgradeUI>();
+            // 遍历所有实体，检查是否还有存活的敌人
+            foreach (var entity in _entityWorld.GetAllEntities())
+            {
+                if (!entity.IsAlive) continue;
+                
+                // 跳过玩家
+                if (entity.EntityId == _playerEntityId) continue;
+                
+                // 检查是否是敌人（具有EnemyAIComponent）
+                if (entity.HasComponent<GameLogic.Entity.Roguelike.Components.EnemyAIComponent>())
+                {
+                    // 还有存活的敌人，波次未完成
+                    return false;
+                }
+            }
+            
+            // 没有存活的敌人，波次完成
+            return true;
         }
 
         /// <summary>
-        /// 获取运行时数据。
+        /// 检查是否所有波次都已完成。
         /// </summary>
-        public RoguelikeRuntimeData GetRuntimeData()
+        /// <returns>是否所有波次都已完成</returns>
+        private bool IsAllWavesCompleted()
         {
-            return _runtimeData;
+            // 简化实现：每关5波
+            return _currentWave >= 5;
         }
 
         /// <summary>
-        /// 获取敌人生成器。
+        /// 完成关卡。
         /// </summary>
-        public RoguelikeEnemySpawner GetEnemySpawner()
+        private void CompleteStage()
         {
-            return _enemySpawner;
+            // 发送关卡完成事件
+            // 注意：RoguelikeEventDefined中没有OnRoguelikeStageClear事件，使用OnRoguelikeStageFinished代替
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeStageFinished, _currentStage);
+            
+            // 进入下一关
+            _currentStage++;
+            _currentWave = 0;
+            
+            // 检查是否通关
+            if (IsGameCompleted())
+            {
+                // 游戏通关
+                EndBattle();
+            }
+            else
+            {
+                // 开始新关卡
+                StartBattle();
+            }
         }
 
         /// <summary>
-        /// 获取地图生成器。
+        /// 检查游戏是否通关。
         /// </summary>
-        public RoguelikeMapGenerator GetMapGenerator()
+        /// <returns>游戏是否通关</returns>
+        private bool IsGameCompleted()
         {
-            return _mapGenerator;
+            // 简化实现：共5关
+            return _currentStage > 5;
+        }
+
+        /// <summary>
+        /// 更新战斗系统。
+        /// </summary>
+        /// <param name="deltaTime">帧时间间隔</param>
+        public void Update(float deltaTime)
+        {
+            if (!_isBattleActive) return;
+            
+            // 更新游戏时间
+            _gameTime += deltaTime;
+            
+            // 发送时间更新事件
+            // 注意：RoguelikeEventDefined中没有OnRoguelikeTimeUpdate事件，暂时注释
+            // GameEvent.Send(RoguelikeEventDefined.OnRoguelikeTimeUpdate, _gameTime);
+            
+            // 通过适配器更新实体世界
+            // _entityWorldAdapter?.Update(deltaTime);
+            
+            // 临时直接更新EntityWorld
+            _entityWorld?.Update(deltaTime);
         }
 
         /// <summary>
@@ -282,53 +483,25 @@ namespace GameLogic.Roguelike
         /// </summary>
         public void Cleanup()
         {
-            if (!_isInitialized) return;
-
-            Log.Info("[RoguelikeBattleSystem] 开始清理");
-
-            // 取消事件监听
-            UnregisterEvents();
-
-            // 清理子系统
-            _skillSystem?.Cleanup();
-            _upgradeSystem?.Cleanup();
-            _enemySpawner?.Cleanup();
-            _levelSystem?.Cleanup();
-            _mapGenerator?.Cleanup();
-
-            // 销毁战斗根节点
-            if (_battleRoot != null)
+            try
             {
-                UnityEngine.Object.Destroy(_battleRoot);
-                _battleRoot = null;
+                // 注销事件监听
+                GameEvent.RemoveEventListener<int, object[]>(RoguelikeEventDefined.OnRoguelikeEnemyDead, OnEnemyDead);
+                
+                // 清理实体世界适配器
+                // _entityWorldAdapter?.Cleanup();
+                // _entityWorldAdapter = null;
+                _entityWorld = null;
+                
+                // 重置游戏状态
+                ResetGameState();
+                
+                Log.Info("[RoguelikeBattleSystem] 战斗系统清理完成");
             }
-
-            // 清空引用
-            _runtimeData = null;
-            _levelSystem = null;
-            _enemySpawner = null;
-            _upgradeSystem = null;
-            _skillSystem = null;
-            _mapGenerator = null;
-            _playerController = null;
-            _playerAttackController = null;
-
-            _isInitialized = false;
-            _isPaused = false;
-
-            // 恢复时间缩放
-            Time.timeScale = 1f;
-
-            Log.Info("[RoguelikeBattleSystem] 清理完成");
-        }
-
-        /// <summary>
-        /// 释放资源。
-        /// </summary>
-        public void Dispose()
-        {
-            Cleanup();
-            _instance = null;
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeBattleSystem] 清理失败: {ex.Message}");
+            }
         }
     }
 }

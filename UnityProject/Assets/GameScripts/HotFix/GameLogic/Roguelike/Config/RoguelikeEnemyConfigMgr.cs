@@ -34,6 +34,7 @@ namespace GameLogic.Roguelike.Config
                         BaseDamage = 5,
                         MoveSpeed = 3f,
                         ExpReward = 10,
+                        DropChance = 0.3f,
                         PrefabPath = "Actor/Enemy_Normal" // TODO: 【待补充敌人 Prefab 路径】
                     }
                 },
@@ -47,6 +48,7 @@ namespace GameLogic.Roguelike.Config
                         BaseDamage = 15,
                         MoveSpeed = 2f,
                         ExpReward = 50,
+                        DropChance = 0.6f,
                         PrefabPath = "Actor/Enemy_Elite" // TODO: 【待补充敌人 Prefab 路径】
                     }
                 },
@@ -60,6 +62,7 @@ namespace GameLogic.Roguelike.Config
                         BaseDamage = 30,
                         MoveSpeed = 1.5f,
                         ExpReward = 200,
+                        DropChance = 1.0f,
                         PrefabPath = "Actor/Enemy_Boss" // TODO: 【待补充敌人 Prefab 路径】
                     }
                 }
@@ -151,6 +154,11 @@ namespace GameLogic.Roguelike.Config
         /// 击杀经验奖励。
         /// </summary>
         public int ExpReward { get; set; }
+
+        /// <summary>
+        /// 拾取物掉落概率（0-1）。
+        /// </summary>
+        public float DropChance { get; set; } = 0.5f;
 
         /// <summary>
         /// Prefab 资源路径。

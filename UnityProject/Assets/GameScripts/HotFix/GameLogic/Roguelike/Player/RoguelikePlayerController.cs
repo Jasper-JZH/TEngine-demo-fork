@@ -1,5 +1,6 @@
 using TEngine;
 using UnityEngine;
+using GameLogic.Entity;
 
 namespace GameLogic.Roguelike.Player
 {
@@ -10,6 +11,7 @@ namespace GameLogic.Roguelike.Player
     public class RoguelikePlayerController : MonoBehaviour
     {
         private RoguelikeRuntimeData _runtimeData;
+        private EntityBase _playerEntity;
         private bool _isInitialized;
 
         [Header("移动设置")]
@@ -19,9 +21,11 @@ namespace GameLogic.Roguelike.Player
         /// 初始化玩家控制器。
         /// </summary>
         /// <param name="runtimeData">运行时数据</param>
-        public void Initialize(RoguelikeRuntimeData runtimeData)
+        /// <param name="playerEntity">玩家实体</param>
+        public void Initialize(RoguelikeRuntimeData runtimeData, EntityBase playerEntity)
         {
             _runtimeData = runtimeData;
+            _playerEntity = playerEntity;
             _isInitialized = true;
 
             // 同步初始数据
@@ -59,6 +63,28 @@ namespace GameLogic.Roguelike.Player
 
                 // 面向移动方向
                 transform.forward = moveDirection;
+
+                // 更新 Entity 的移动组件
+                if (_playerEntity != null)
+                {
+                    var moveComponent = _playerEntity.GetComponent<MoveComponent>();
+                    if (moveComponent != null)
+                    {
+                        moveComponent.Velocity = moveDirection * _runtimeData.PlayerMoveSpeed;
+                    }
+                }
+            }
+            else
+            {
+                // 停止移动时清零速度
+                if (_playerEntity != null)
+                {
+                    var moveComponent = _playerEntity.GetComponent<MoveComponent>();
+                    if (moveComponent != null)
+                    {
+                        moveComponent.Velocity = Vector3.zero;
+                    }
+                }
             }
         }
 
@@ -68,6 +94,17 @@ namespace GameLogic.Roguelike.Player
         private void UpdateRuntimeData()
         {
             _runtimeData.PlayerPosition = transform.position;
+
+            // 同步到 Entity 的 Transform 组件
+            if (_playerEntity != null)
+            {
+                var transformComponent = _playerEntity.GetComponent<TransformComponent>();
+                if (transformComponent != null)
+                {
+                    transformComponent.Position = transform.position;
+                    transformComponent.Rotation = transform.rotation;
+                }
+            }
         }
 
         /// <summary>
@@ -161,6 +198,7 @@ namespace GameLogic.Roguelike.Player
         public void Cleanup()
         {
             _runtimeData = null;
+            _playerEntity = null;
             _isInitialized = false;
         }
 

@@ -1,23 +1,19 @@
 using System.Collections.Generic;
 using TEngine;
+using GameLogic.Entity;
 
-namespace GameLogic.Entity
+namespace GameLogic.Entity.Core.Systems
 {
     /// <summary>
     /// 生命周期系统。
     /// 处理所有具有 LifetimeComponent 的实体的存活时间逻辑。
     /// </summary>
-    public class LifetimeSystem : SystemBase
+    public class LifetimeSystem : UpdateSystemBase
     {
-        private readonly List<EntityBase> _lifetimeEntities = new List<EntityBase>();
-        private readonly List<EntityBase> _expiredEntities = new List<EntityBase>();
+        private readonly List<IEntity> _lifetimeEntities = new List<IEntity>();
+        private readonly List<IEntity> _expiredEntities = new List<IEntity>();
 
-        public override void OnInit()
-        {
-            // 初始化
-        }
-
-        public override void OnUpdate(float deltaTime)
+        public override void Update(float deltaTime)
         {
             _lifetimeEntities.Clear();
             _expiredEntities.Clear();
@@ -45,7 +41,7 @@ namespace GameLogic.Entity
             }
         }
 
-        private void ProcessLifetime(EntityBase entity, float deltaTime)
+        private void ProcessLifetime(IEntity entity, float deltaTime)
         {
             var lifetime = entity.GetComponent<LifetimeComponent>();
             if (lifetime == null) return;
@@ -57,16 +53,16 @@ namespace GameLogic.Entity
             }
         }
 
-        private void OnEntityExpired(EntityBase entity)
+        private void OnEntityExpired(IEntity entity)
         {
             // 发送实体过期事件
             GameEvent.Send(EntityEventDefined.OnEntityDestroyed, entity.EntityId);
 
             // 标记实体为待销毁
-            entity.MarkForDestroy();
+            entity.IsAlive = false;
         }
 
-        public override void OnDestroy()
+        public override void Cleanup()
         {
             _lifetimeEntities.Clear();
             _expiredEntities.Clear();

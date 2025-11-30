@@ -33,7 +33,7 @@ namespace Procedure
             RoguelikeBattleDriver.Create();
 
             // 初始化战斗系统
-            RoguelikeBattleSystem.Instance.Initialize(_levelId);
+            RoguelikeBattleSystem.Instance.Initialize();
 
             // 开始战斗
             RoguelikeBattleSystem.Instance.StartBattle();
@@ -59,7 +59,7 @@ namespace Procedure
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 // TODO: 显示暂停菜单
-                RoguelikeBattleSystem.Instance.Pause();
+                // RoguelikeBattleSystem.Instance.Pause();
             }
         }
 

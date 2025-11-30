@@ -1,29 +1,39 @@
 using System.Collections.Generic;
+using TEngine;
 using UnityEngine;
+using GameLogic.Entity;
 
-namespace GameLogic.Entity
+namespace GameLogic.Entity.Core.Systems
 {
     /// <summary>
     /// 移动系统。
     /// 处理所有具有 TransformComponent 和 MoveComponent 的实体的移动逻辑。
     /// </summary>
-    public class MoveSystem : SystemBase
+    public class MoveSystem : UpdateSystemBase
     {
-        private readonly List<EntityBase> _movableEntities = new List<EntityBase>();
+        private readonly List<IEntity> _movableEntities = new List<IEntity>();
+        
+        /// <summary>
+        /// 系统优先级，数值越小越先执行。
+        /// 移动系统应该在变换同步系统之前执行，默认设置为50。
+        /// </summary>
+        public override int Priority => 50;
 
-        public override void OnInit()
+        /// <summary>
+        /// 每帧更新。
+        /// </summary>
+        /// <param name="deltaTime">帧时间间隔</param>
+        public override void Update(float deltaTime)
         {
-            // 初始化时可以进行一些设置
-        }
-
-        public override void OnUpdate(float deltaTime)
-        {
+            if (World == null) return;
+            
             _movableEntities.Clear();
 
             // 获取所有具有移动组件的实体
-            var allEntities = World.GetAllEntities();
-            foreach (var entity in allEntities)
+            foreach (var entity in World.GetAllEntities())
             {
+                if (!entity.IsAlive) continue;
+                
                 if (entity.HasComponent<TransformComponent>() && entity.HasComponent<MoveComponent>())
                 {
                     _movableEntities.Add(entity);
@@ -37,7 +47,7 @@ namespace GameLogic.Entity
             }
         }
 
-        private void ProcessMovement(EntityBase entity, float deltaTime)
+        private void ProcessMovement(IEntity entity, float deltaTime)
         {
             var transform = entity.GetComponent<TransformComponent>();
             var move = entity.GetComponent<MoveComponent>();
@@ -75,19 +85,19 @@ namespace GameLogic.Entity
                 {
                     transform.Rotation = Quaternion.LookRotation(velocity.normalized);
                 }
-            }
-
-            // 同步到 Unity Transform
-            if (transform.UnityTransform != null)
-            {
-                transform.UnityTransform.position = transform.Position;
-                transform.UnityTransform.rotation = transform.Rotation;
+                
+                // 移动后自动标记需要同步变换
+                // TransformSyncSystem会在后续处理这些变换
             }
         }
 
-        public override void OnDestroy()
+        /// <summary>
+        /// 清理系统资源。
+        /// </summary>
+        public override void Cleanup()
         {
             _movableEntities.Clear();
+            base.Cleanup();
         }
     }
 }

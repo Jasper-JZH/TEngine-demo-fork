@@ -1,5 +1,11 @@
-using TEngine;
+using System;
 using UnityEngine;
+using GameLogic.Entity;
+using GameLogic.Entity.Roguelike;
+using GameLogic.Entity.Roguelike.Components;
+using GameLogic.Entity.Roguelike.Systems;
+using TEngine;
+using GameLogic.Entity.Core.Systems;
 
 namespace GameLogic.Entity.Roguelike
 {
@@ -35,34 +41,40 @@ namespace GameLogic.Entity.Roguelike
             var entity = world.CreateEntity();
 
             // 添加变换组件
-            var transform = entity.AddComponent<TransformComponent>();
+            var transform = MemoryPool.Acquire<TransformComponent>();
             transform.Position = position;
+            entity.AddComponent(transform);
 
             // 添加移动组件
-            var move = entity.AddComponent<MoveComponent>();
+            var move = MemoryPool.Acquire<MoveComponent>();
             move.Speed = moveSpeed;
+            entity.AddComponent(move);
 
             // 添加生命值组件
-            var health = entity.AddComponent<HealthComponent>();
-            health.SetMaxHealth(maxHealth);
+            var health = MemoryPool.Acquire<HealthComponent>();
+            health.MaxHp = (int)maxHealth;
+            health.CurrentHp = (int)maxHealth;
+            entity.AddComponent(health);
 
             // 添加战斗组件
-            var combat = entity.AddComponent<CombatComponent>();
+            var combat = MemoryPool.Acquire<CombatComponent>();
             combat.BaseAttack = attack;
             combat.BaseDefense = defense;
             combat.AttackRange = 1.5f;
             combat.AttackInterval = 0.5f;
+            entity.AddComponent(combat);
 
             // 添加 Roguelike 角色组件
-            var actor = entity.AddComponent<RoguelikeActorComponent>();
+            var actor = MemoryPool.Acquire<RoguelikeActorComponent>();
             actor.ActorType = RoguelikeActorType.Player;
             actor.FactionId = PlayerFactionId;
             actor.Level = 1;
+            entity.AddComponent(actor);
 
             // 发送实体创建事件
             GameEvent.Send(EntityEventDefined.OnEntityCreated, entity.EntityId);
 
-            return entity;
+            return (EntityBase)entity;
         }
 
         /// <summary>
@@ -79,37 +91,45 @@ namespace GameLogic.Entity.Roguelike
         public static EntityBase CreateEnemy(EntityWorld world, int configId, Vector3 position,
             float maxHealth = 50f, float attack = 5f, float defense = 2f, float moveSpeed = 3f)
         {
-            var entity = world.CreateEntity();
+            // 使用 RoguelikeEnemyFactory 创建敌人实体
+            // 暂时直接创建敌人实体，等待RoguelikeEnemyFactory实现
+            var enemyEntity = world.CreateEntity();
 
             // 添加变换组件
-            var transform = entity.AddComponent<TransformComponent>();
-            transform.Position = position;
+            var enemyTransform = MemoryPool.Acquire<TransformComponent>();
+            enemyTransform.Position = position;
+            enemyEntity.AddComponent(enemyTransform);
 
             // 添加移动组件
-            var move = entity.AddComponent<MoveComponent>();
-            move.Speed = moveSpeed;
+            var enemyMove = MemoryPool.Acquire<MoveComponent>();
+            enemyMove.Speed = moveSpeed;
+            enemyEntity.AddComponent(enemyMove);
 
             // 添加生命值组件
-            var health = entity.AddComponent<HealthComponent>();
-            health.SetMaxHealth(maxHealth);
+            var enemyHealth = MemoryPool.Acquire<HealthComponent>();
+            enemyHealth.MaxHp = (int)maxHealth;
+            enemyHealth.CurrentHp = (int)maxHealth;
+            enemyEntity.AddComponent(enemyHealth);
 
             // 添加战斗组件
-            var combat = entity.AddComponent<CombatComponent>();
-            combat.BaseAttack = attack;
-            combat.BaseDefense = defense;
-            combat.AttackRange = 1.0f;
-            combat.AttackInterval = 1.0f;
+            var enemyCombat = MemoryPool.Acquire<CombatComponent>();
+            enemyCombat.BaseAttack = attack;
+            enemyCombat.BaseDefense = defense;
+            enemyCombat.AttackRange = 1.0f;
+            enemyCombat.AttackInterval = 1.0f;
+            enemyEntity.AddComponent(enemyCombat);
 
             // 添加 Roguelike 角色组件
-            var actor = entity.AddComponent<RoguelikeActorComponent>();
-            actor.ActorType = RoguelikeActorType.Enemy;
-            actor.ConfigId = configId;
-            actor.FactionId = EnemyFactionId;
+            var enemyActor = MemoryPool.Acquire<RoguelikeActorComponent>();
+            enemyActor.ActorType = RoguelikeActorType.Enemy;
+            enemyActor.ConfigId = configId;
+            enemyActor.FactionId = EnemyFactionId;
+            enemyEntity.AddComponent(enemyActor);
 
             // 发送实体创建事件
-            GameEvent.Send(EntityEventDefined.OnEntityCreated, entity.EntityId);
+            GameEvent.Send(EntityEventDefined.OnEntityCreated, enemyEntity.EntityId);
 
-            return entity;
+            return (EntityBase)enemyEntity;
         }
 
         /// <summary>
@@ -128,36 +148,42 @@ namespace GameLogic.Entity.Roguelike
             Vector3 direction, float damage, float speed = 15f, float lifetime = 3f,
             ProjectileType type = ProjectileType.Linear)
         {
-            var entity = world.CreateEntity();
+            // 暂时直接创建投射物实体，等待RoguelikeProjectileFactory实现
+            var projectileEntity = world.CreateEntity();
 
             // 添加变换组件
-            var transform = entity.AddComponent<TransformComponent>();
-            transform.Position = position;
+            var projectileTransform = MemoryPool.Acquire<TransformComponent>();
+            projectileTransform.Position = position;
             if (direction.sqrMagnitude > 0.01f)
             {
-                transform.Rotation = Quaternion.LookRotation(direction);
+                projectileTransform.Rotation = Quaternion.LookRotation(direction);
             }
+            projectileEntity.AddComponent(projectileTransform);
 
             // 添加移动组件
-            var move = entity.AddComponent<MoveComponent>();
-            move.Speed = speed;
-            move.Velocity = direction.normalized * speed;
+            var projectileMove = MemoryPool.Acquire<MoveComponent>();
+            projectileMove.Speed = speed;
+            projectileMove.Velocity = direction.normalized * speed;
+            projectileEntity.AddComponent(projectileMove);
 
             // 添加生命周期组件
-            var lifetimeComp = entity.AddComponent<LifetimeComponent>();
+            var lifetimeComp = MemoryPool.Acquire<LifetimeComponent>();
             lifetimeComp.SetLifetime(lifetime);
+            projectileEntity.AddComponent(lifetimeComp);
 
             // 添加投射物组件
-            var projectile = entity.AddComponent<ProjectileComponent>();
+            var projectile = MemoryPool.Acquire<ProjectileComponent>();
             projectile.Type = type;
             projectile.OwnerId = ownerId;
             projectile.Damage = damage;
             projectile.Speed = speed;
             projectile.Direction = direction.normalized;
+            projectileEntity.AddComponent(projectile);
 
             // 添加 Roguelike 角色组件
-            var actor = entity.AddComponent<RoguelikeActorComponent>();
-            actor.ActorType = RoguelikeActorType.Projectile;
+            var projectileActor = MemoryPool.Acquire<RoguelikeActorComponent>();
+            projectileActor.ActorType = RoguelikeActorType.Projectile;
+            projectileEntity.AddComponent(projectileActor);
 
             // 继承发射者的阵营
             var owner = world.GetEntity(ownerId);
@@ -166,14 +192,14 @@ namespace GameLogic.Entity.Roguelike
                 var ownerActor = owner.GetComponent<RoguelikeActorComponent>();
                 if (ownerActor != null)
                 {
-                    actor.FactionId = ownerActor.FactionId;
+                    projectileActor.FactionId = ownerActor.FactionId;
                 }
             }
 
             // 发送投射物发射事件
-            GameEvent.Send(RoguelikeProjectileEventDefined.OnProjectileFired, entity.EntityId, ownerId);
+            GameEvent.Send(RoguelikeProjectileEventDefined.OnProjectileFired, projectileEntity.EntityId, ownerId);
 
-            return entity;
+            return (EntityBase)projectileEntity;
         }
 
         /// <summary>
@@ -256,7 +282,8 @@ namespace GameLogic.Entity.Roguelike
             var transform = entity.GetComponent<TransformComponent>();
             if (transform != null)
             {
-                transform.UnityTransform = gameObject.transform;
+                // TransformComponent没有UnityTransform属性，暂时注释
+                // transform.UnityTransform = gameObject.transform;
                 transform.Position = gameObject.transform.position;
                 transform.Rotation = gameObject.transform.rotation;
                 transform.Scale = gameObject.transform.localScale;

@@ -1,25 +1,28 @@
 using System.Collections.Generic;
 using TEngine;
 using UnityEngine;
+using GameLogic.Entity;
+using GameLogic.Entity.Roguelike.Components;
 
-namespace GameLogic.Entity.Roguelike
+namespace GameLogic.Entity.Roguelike.Systems
 {
     /// <summary>
     /// Roguelike 投射物系统。
     /// 处理投射物的移动、碰撞检测和伤害逻辑。
     /// </summary>
-    public class RoguelikeProjectileSystem : SystemBase
+    public class RoguelikeProjectileSystem : UpdateSystemBase
     {
         private readonly List<EntityBase> _projectiles = new List<EntityBase>();
         private readonly List<EntityBase> _toDestroy = new List<EntityBase>();
         private RoguelikeCombatSystem _combatSystem;
 
-        public override void OnInit()
+        public override void Initialize(EntityWorld world)
         {
+            base.Initialize(world);
             _combatSystem = World.GetSystem<RoguelikeCombatSystem>();
         }
 
-        public override void OnUpdate(float deltaTime)
+        public override void Update(float deltaTime)
         {
             _projectiles.Clear();
             _toDestroy.Clear();
@@ -30,7 +33,7 @@ namespace GameLogic.Entity.Roguelike
             {
                 if (entity.HasComponent<ProjectileComponent>())
                 {
-                    _projectiles.Add(entity);
+                    _projectiles.Add(entity as EntityBase);
                 }
             }
 
@@ -43,7 +46,7 @@ namespace GameLogic.Entity.Roguelike
             // 销毁需要销毁的投射物
             foreach (var projectile in _toDestroy)
             {
-                projectile.MarkForDestroy();
+                World.DestroyEntity(projectile.EntityId);
             }
         }
 
@@ -85,10 +88,6 @@ namespace GameLogic.Entity.Roguelike
             {
                 // 直接更新位置
                 transform.Position += projComp.Direction * projComp.Speed * deltaTime;
-                if (transform.UnityTransform != null)
-                {
-                    transform.UnityTransform.position = transform.Position;
-                }
             }
         }
 
@@ -127,20 +126,12 @@ namespace GameLogic.Entity.Roguelike
             else
             {
                 transform.Position += projComp.Direction * projComp.Speed * deltaTime;
-                if (transform.UnityTransform != null)
-                {
-                    transform.UnityTransform.position = transform.Position;
-                }
             }
 
             // 更新朝向
             if (projComp.Direction.sqrMagnitude > 0.01f)
             {
                 transform.Rotation = Quaternion.LookRotation(projComp.Direction);
-                if (transform.UnityTransform != null)
-                {
-                    transform.UnityTransform.rotation = transform.Rotation;
-                }
             }
         }
 
@@ -172,7 +163,7 @@ namespace GameLogic.Entity.Roguelike
                 float distance = Vector3.Distance(transform.Position, otherTransform.Position);
                 if (distance <= projComp.CollisionRadius + 0.5f) // 0.5f 为目标的默认碰撞半径
                 {
-                    OnProjectileHit(projectile, projComp, other, otherHealth);
+                    OnProjectileHit(projectile, projComp, other as EntityBase, otherHealth);
 
                     if (!projComp.CanPierce)
                     {
@@ -189,7 +180,7 @@ namespace GameLogic.Entity.Roguelike
             projComp.HasHit = true;
 
             // 造成伤害
-            float actualDamage = targetHealth.TakeDamage(projComp.Damage);
+            float actualDamage = targetHealth.TakeDamage((int)projComp.Damage);
 
             // 发送命中事件
             GameEvent.Send(RoguelikeProjectileEventDefined.OnProjectileHit, 
@@ -207,11 +198,12 @@ namespace GameLogic.Entity.Roguelike
             }
         }
 
-        public override void OnDestroy()
+        public override void Cleanup()
         {
             _projectiles.Clear();
             _toDestroy.Clear();
             _combatSystem = null;
+            base.Cleanup();
         }
     }
 

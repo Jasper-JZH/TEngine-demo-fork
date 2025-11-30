@@ -1,4 +1,8 @@
 using UnityEngine;
+using TEngine;
+using GameLogic.Entity.Core.Systems;
+using GameLogic.Entity.Roguelike.Systems;
+using GameLogic.Entity.Roguelike.Components;
 
 namespace GameLogic.Entity.Roguelike
 {
@@ -42,7 +46,7 @@ namespace GameLogic.Entity.Roguelike
         /// <summary>
         /// 初始化 Roguelike 实体世界。
         /// </summary>
-        public override void Initialize()
+        public new void Initialize()
         {
             base.Initialize();
 
@@ -133,7 +137,7 @@ namespace GameLogic.Entity.Roguelike
                 var actor = entity.GetComponent<RoguelikeActorComponent>();
                 if (actor != null && actor.ActorType == RoguelikeActorType.Player)
                 {
-                    return entity;
+                    return entity as EntityBase;
                 }
             }
             return null;
@@ -152,7 +156,7 @@ namespace GameLogic.Entity.Roguelike
                 var actor = entity.GetComponent<RoguelikeActorComponent>();
                 if (actor != null && actor.ActorType == RoguelikeActorType.Enemy)
                 {
-                    result.Add(entity);
+                    result.Add(entity as EntityBase);
                 }
             }
             return result;
@@ -230,7 +234,7 @@ namespace GameLogic.Entity.Roguelike
         /// <summary>
         /// 销毁实体世界。
         /// </summary>
-        public override void Destroy()
+        public new void Destroy()
         {
             _moveSystem = null;
             _healthSystem = null;
@@ -238,7 +242,7 @@ namespace GameLogic.Entity.Roguelike
             _combatSystem = null;
             _projectileSystem = null;
 
-            base.Destroy();
+            Cleanup();
 
             Log.Info("[RoguelikeEntityWorld] Destroyed.");
         }

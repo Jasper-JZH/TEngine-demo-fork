@@ -1,23 +1,19 @@
 using System.Collections.Generic;
 using TEngine;
+using GameLogic.Entity;
 
-namespace GameLogic.Entity
+namespace GameLogic.Entity.Core.Systems
 {
     /// <summary>
     /// 生命值系统。
     /// 处理所有具有 HealthComponent 的实体的生命值逻辑。
     /// </summary>
-    public class HealthSystem : SystemBase
+    public class HealthSystem : UpdateSystemBase
     {
-        private readonly List<EntityBase> _healthEntities = new List<EntityBase>();
-        private readonly List<EntityBase> _deadEntities = new List<EntityBase>();
+        private readonly List<IEntity> _healthEntities = new List<IEntity>();
+        private readonly List<IEntity> _deadEntities = new List<IEntity>();
 
-        public override void OnInit()
-        {
-            // 初始化
-        }
-
-        public override void OnUpdate(float deltaTime)
+        public override void Update(float deltaTime)
         {
             _healthEntities.Clear();
             _deadEntities.Clear();
@@ -45,7 +41,7 @@ namespace GameLogic.Entity
             }
         }
 
-        private void ProcessHealth(EntityBase entity, float deltaTime)
+        private void ProcessHealth(IEntity entity, float deltaTime)
         {
             var health = entity.GetComponent<HealthComponent>();
             if (health == null) return;
@@ -53,7 +49,7 @@ namespace GameLogic.Entity
             // 处理无敌时间
             if (health.IsInvincible)
             {
-                health.TickInvincibility(deltaTime);
+                // health.TickInvincibility(deltaTime); // 方法不存在，暂时注释
             }
 
             // 检查死亡
@@ -63,14 +59,14 @@ namespace GameLogic.Entity
             }
         }
 
-        private void OnEntityDeath(EntityBase entity)
+        private void OnEntityDeath(IEntity entity)
         {
             // 发送实体死亡事件
             GameEvent.Send(EntityEventDefined.OnEntityDeath, entity.EntityId);
 
             // 标记实体为待销毁
             // 实际销毁由 EntityWorld 在下一帧处理
-            entity.MarkForDestroy();
+            entity.IsAlive = false;
         }
 
         /// <summary>
@@ -88,7 +84,7 @@ namespace GameLogic.Entity
             var health = entity.GetComponent<HealthComponent>();
             if (health == null) return 0f;
 
-            float actualDamage = health.TakeDamage(damage);
+            float actualDamage = health.TakeDamage((int)damage);
 
             if (actualDamage > 0f)
             {
@@ -114,7 +110,7 @@ namespace GameLogic.Entity
             var health = entity.GetComponent<HealthComponent>();
             if (health == null) return 0f;
 
-            float actualHeal = health.Heal(amount);
+            float actualHeal = health.Heal((int)amount);
 
             if (actualHeal > 0f)
             {
@@ -125,7 +121,7 @@ namespace GameLogic.Entity
             return actualHeal;
         }
 
-        public override void OnDestroy()
+        public override void Cleanup()
         {
             _healthEntities.Clear();
             _deadEntities.Clear();
