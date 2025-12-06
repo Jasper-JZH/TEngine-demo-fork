@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TEngine;
-using GameLogic.Entity;
 using GameLogic.Entity.Roguelike.Components;
 
 namespace GameLogic.Entity.Roguelike.Systems
@@ -281,7 +280,6 @@ namespace GameLogic.Entity.Roguelike.Systems
             // 如果伤害大于0，发送伤害事件
             if (actualDamage > 0)
             {
-                // 发送投射物命中事件
                 // 发送投射物命中事件
                 GameEvent.Send(RoguelikeProjectileEventDefined.OnProjectileHit,
                     projectileEntity.EntityId, targetEntity.EntityId, actualDamage);

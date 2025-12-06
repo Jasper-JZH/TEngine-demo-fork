@@ -2,9 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using TEngine;
 using GameLogic.Entity.Roguelike.Components;
-using GameLogic.Entity;
 
-namespace GameLogic.Entity.Core.Systems
+namespace GameLogic.Entity.Roguelike.Systems
 {
     /// <summary>
     /// 敌人AI系统。

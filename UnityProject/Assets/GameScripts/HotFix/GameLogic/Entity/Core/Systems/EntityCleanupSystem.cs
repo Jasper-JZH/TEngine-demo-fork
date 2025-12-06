@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using TEngine;
 
-namespace GameLogic.Entity
+namespace GameLogic.Entity.Core.Systems
 {
     /// <summary>
     /// 实体清理系统。

@@ -1,12 +1,10 @@
-    
 using System.Collections.Generic;
 using UnityEngine;
 using TEngine;
 using GameLogic.Entity.Roguelike.Components;
 using GameLogic.Roguelike;
-using GameLogic.Entity;
 
-namespace GameLogic.Entity.Core.Systems
+namespace GameLogic.Entity.Roguelike.Systems
 {
     /// <summary>
     /// 自动攻击系统。
