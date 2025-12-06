@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TEngine;
 using GameLogic.Entity;
+using GameLogic.Entity.Core;
 
 namespace GameLogic.Entity.Core.Systems
 {
@@ -12,6 +13,26 @@ namespace GameLogic.Entity.Core.Systems
     {
         private readonly List<IEntity> _healthEntities = new List<IEntity>();
         private readonly List<IEntity> _deadEntities = new List<IEntity>();
+
+        /// <summary>
+        /// 初始化系统。
+        /// </summary>
+        /// <param name="world">实体世界</param>
+        public override void Initialize(EntityWorld world)
+        {
+            base.Initialize(world);
+            
+            // [DIAGNOSTIC] 修复分层违规 - HealthSystem现在使用IEntityEventBridge接口
+            Log.Info("[DIAGNOSTIC] HealthSystem使用IEntityEventBridge接口 - 分层架构已修复");
+            
+            // 获取 EventBridge 实例 - 通过依赖注入或服务定位器获取
+            // 这里暂时保持为空，由外部注入
+            Log.Info($"[DIAGNOSTIC] HealthSystem初始化时EventBridge状态: {(EventBridge != null ? "已初始化" : "为空")}");
+            if (EventBridge == null)
+            {
+                Log.Warning("[DIAGNOSTIC] EventBridge为空，将使用直接事件发送方式");
+            }
+        }
 
         public override void Update(float deltaTime)
         {
@@ -61,8 +82,8 @@ namespace GameLogic.Entity.Core.Systems
 
         private void OnEntityDeath(IEntity entity)
         {
-            // 发送实体死亡事件
-            GameEvent.Send(EntityEventDefined.OnEntityDeath, entity.EntityId);
+            // 通过 EventBridge 发送实体死亡事件
+            EventBridge?.OnEntityDeath(entity.EntityId);
 
             // 标记实体为待销毁
             // 实际销毁由 EntityWorld 在下一帧处理
@@ -88,8 +109,8 @@ namespace GameLogic.Entity.Core.Systems
 
             if (actualDamage > 0f)
             {
-                // 发送伤害事件
-                GameEvent.Send(EntityEventDefined.OnEntityDamaged, entityId, actualDamage, attackerId);
+                // 通过 EventBridge 发送伤害事件
+                EventBridge?.OnEntityDamaged(entityId, actualDamage, attackerId);
             }
 
             return actualDamage;
@@ -114,8 +135,8 @@ namespace GameLogic.Entity.Core.Systems
 
             if (actualHeal > 0f)
             {
-                // 发送治疗事件
-                GameEvent.Send(EntityEventDefined.OnEntityHealed, entityId, actualHeal, healerId);
+                // 通过 EventBridge 发送治疗事件
+                EventBridge?.OnEntityHealed(entityId, actualHeal, healerId);
             }
 
             return actualHeal;

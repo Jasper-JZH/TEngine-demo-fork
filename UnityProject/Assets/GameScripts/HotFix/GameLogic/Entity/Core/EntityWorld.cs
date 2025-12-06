@@ -307,6 +307,15 @@ namespace GameLogic.Entity
             return null;
         }
 
+        /// <summary>
+        /// 获取所有系统。
+        /// </summary>
+        /// <returns>系统集合</returns>
+        public IEnumerable<ISystem> GetAllSystems()
+        {
+            return _systems;
+        }
+
         #endregion
 
         #region 更新调度

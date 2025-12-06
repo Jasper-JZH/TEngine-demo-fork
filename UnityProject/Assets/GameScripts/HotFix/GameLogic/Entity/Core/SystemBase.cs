@@ -1,4 +1,5 @@
 using TEngine;
+using GameLogic.Entity.Core;
 
 namespace GameLogic.Entity
 {
@@ -12,6 +13,11 @@ namespace GameLogic.Entity
         /// 所属的实体世界。
         /// </summary>
         protected EntityWorld World { get; private set; }
+
+        /// <summary>
+        /// 实体事件桥接器。
+        /// </summary>
+        protected IEntityEventBridge EventBridge { get; private set; }
 
         /// <summary>
         /// 系统优先级，数值越小越先执行。
@@ -35,11 +41,22 @@ namespace GameLogic.Entity
         }
 
         /// <summary>
+        /// 设置事件桥接器。
+        /// </summary>
+        /// <param name="eventBridge">事件桥接器实例</param>
+        public virtual void SetEventBridge(IEntityEventBridge eventBridge)
+        {
+            EventBridge = eventBridge;
+            Log.Info($"[{GetType().Name}] 事件桥接器设置完成");
+        }
+
+        /// <summary>
         /// 清理系统资源。
         /// </summary>
         public virtual void Cleanup()
         {
             World = null;
+            EventBridge = null;
             Log.Info($"[{GetType().Name}] 系统清理完成");
         }
     }

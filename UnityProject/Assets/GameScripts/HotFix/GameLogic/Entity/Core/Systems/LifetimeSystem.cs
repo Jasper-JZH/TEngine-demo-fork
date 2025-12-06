@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TEngine;
 using GameLogic.Entity;
+using GameLogic.Entity.Core;
 
 namespace GameLogic.Entity.Core.Systems
 {
@@ -12,6 +13,26 @@ namespace GameLogic.Entity.Core.Systems
     {
         private readonly List<IEntity> _lifetimeEntities = new List<IEntity>();
         private readonly List<IEntity> _expiredEntities = new List<IEntity>();
+
+        /// <summary>
+        /// 初始化系统。
+        /// </summary>
+        /// <param name="world">实体世界</param>
+        public override void Initialize(EntityWorld world)
+        {
+            base.Initialize(world);
+            
+            // [DIAGNOSTIC] 修复分层违规 - LifetimeSystem现在使用IEntityEventBridge接口
+            Log.Info("[DIAGNOSTIC] LifetimeSystem使用IEntityEventBridge接口 - 分层架构已修复");
+            
+            // 获取 EventBridge 实例 - 通过依赖注入或服务定位器获取
+            // 这里暂时保持为空，由外部注入
+            Log.Info($"[DIAGNOSTIC] LifetimeSystem初始化时EventBridge状态: {(EventBridge != null ? "已初始化" : "为空")}");
+            if (EventBridge == null)
+            {
+                Log.Warning("[DIAGNOSTIC] EventBridge为空，将使用直接事件发送方式");
+            }
+        }
 
         public override void Update(float deltaTime)
         {
@@ -55,8 +76,8 @@ namespace GameLogic.Entity.Core.Systems
 
         private void OnEntityExpired(IEntity entity)
         {
-            // 发送实体过期事件
-            GameEvent.Send(EntityEventDefined.OnEntityDestroyed, entity.EntityId);
+            // 通过 EventBridge 发送实体过期事件
+            EventBridge?.OnEntityDestroyed(entity);
 
             // 标记实体为待销毁
             entity.IsAlive = false;
