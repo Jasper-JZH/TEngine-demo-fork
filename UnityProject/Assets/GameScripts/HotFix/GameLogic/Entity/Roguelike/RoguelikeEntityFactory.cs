@@ -15,6 +15,16 @@ namespace GameLogic.Entity.Roguelike
     /// </summary>
     public static class RoguelikeEntityFactory
     {
+        private static GameLogic.Entity.Roguelike.Integration.RoguelikeEntityEventBridge _eventBridge;
+        
+        /// <summary>
+        /// 设置 EventBridge 实例。
+        /// </summary>
+        /// <param name="eventBridge">EventBridge 实例</param>
+        public static void SetEventBridge(GameLogic.Entity.Roguelike.Integration.RoguelikeEntityEventBridge eventBridge)
+        {
+            _eventBridge = eventBridge;
+        }
         /// <summary>
         /// 玩家阵营ID。
         /// </summary>
@@ -35,7 +45,7 @@ namespace GameLogic.Entity.Roguelike
         /// <param name="defense">防御力</param>
         /// <param name="moveSpeed">移动速度</param>
         /// <returns>玩家实体</returns>
-        public static EntityBase CreatePlayer(EntityWorld world, Vector3 position, 
+        public static EntityBase CreatePlayer(EntityWorld world, Vector3 position,
             float maxHealth = 100f, float attack = 10f, float defense = 5f, float moveSpeed = 5f)
         {
             var entity = world.CreateEntity();
@@ -64,6 +74,28 @@ namespace GameLogic.Entity.Roguelike
             combat.AttackInterval = 0.5f;
             entity.AddComponent(combat);
 
+            // 添加属性组件（Core层）
+            var stats = MemoryPool.Acquire<StatsComponent>();
+            stats.Level = 1;
+            stats.Attack = attack;
+            stats.Defense = defense;
+            stats.MoveSpeedMultiplier = 1f;
+            stats.CurrentExp = 0;
+            stats.ExpToNextLevel = 100;
+            entity.AddComponent(stats);
+
+            // 添加玩家属性配置引用组件（Roguelike层）
+            var playerStatsConfig = MemoryPool.Acquire<PlayerStatsConfigRefComponent>();
+            playerStatsConfig.Initialize(
+                configId: 1, // 默认配置ID
+                baseAttack: attack,
+                baseDefense: defense,
+                baseMoveSpeed: moveSpeed,
+                growthRate: 0.1f, // 每级成长10%
+                currentLevel: 1
+            );
+            entity.AddComponent(playerStatsConfig);
+
             // 添加 Roguelike 角色组件
             var actor = MemoryPool.Acquire<RoguelikeActorComponent>();
             actor.ActorType = RoguelikeActorType.Player;
@@ -71,8 +103,8 @@ namespace GameLogic.Entity.Roguelike
             actor.Level = 1;
             entity.AddComponent(actor);
 
-            // 发送实体创建事件
-            GameEvent.Send(EntityEventDefined.OnEntityCreated, entity.EntityId);
+            // 通过 EventBridge 发送实体创建事件
+            _eventBridge?.OnEntityCreated(entity);
 
             return (EntityBase)entity;
         }
@@ -126,8 +158,8 @@ namespace GameLogic.Entity.Roguelike
             enemyActor.FactionId = EnemyFactionId;
             enemyEntity.AddComponent(enemyActor);
 
-            // 发送实体创建事件
-            GameEvent.Send(EntityEventDefined.OnEntityCreated, enemyEntity.EntityId);
+            // 通过 EventBridge 发送实体创建事件
+            _eventBridge?.OnEntityCreated(enemyEntity);
 
             return (EntityBase)enemyEntity;
         }
@@ -179,6 +211,18 @@ namespace GameLogic.Entity.Roguelike
             projectile.Speed = speed;
             projectile.Direction = direction.normalized;
             projectileEntity.AddComponent(projectile);
+
+            // 添加投射物配置引用组件
+            var configRefComponent = MemoryPool.Acquire<ProjectileConfigRefComponent>();
+            float maxDistance = speed * lifetime; // 根据速度和生命周期计算最大距离
+            configRefComponent.Initialize(
+                configId: 0, // 默认配置ID
+                speed: speed,
+                maxDistance: maxDistance,
+                collisionRadius: 0.5f, // 默认碰撞半径
+                spawnPosition: position
+            );
+            projectileEntity.AddComponent(configRefComponent);
 
             // 添加 Roguelike 角色组件
             var projectileActor = MemoryPool.Acquire<RoguelikeActorComponent>();

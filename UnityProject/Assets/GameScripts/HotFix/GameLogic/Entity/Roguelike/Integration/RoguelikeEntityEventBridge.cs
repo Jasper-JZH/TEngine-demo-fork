@@ -1,6 +1,7 @@
 using System;
 using TEngine;
 using GameLogic.Entity;
+using GameLogic.Entity.Core;
 using GameLogic.Entity.Roguelike.Components;
 using GameLogic.Roguelike;
 
@@ -10,7 +11,7 @@ namespace GameLogic.Entity.Roguelike.Integration
     /// Roguelike实体事件桥接器。
     /// 负责Entity系统事件与现有Roguelike事件的桥接。
     /// </summary>
-    public class RoguelikeEntityEventBridge : IDisposable
+    public class RoguelikeEntityEventBridge : IEntityEventBridge, IDisposable
     {
         private EntityWorld _entityWorld;
         private bool _isInitialized;
@@ -62,17 +63,181 @@ namespace GameLogic.Entity.Roguelike.Integration
         /// </summary>
         private void RegisterEventListeners()
         {
-            // 监听实体创建事件
-            // 注意：EntityWorld目前没有直接的事件系统，这里通过其他方式监听
-
-            // 监听实体销毁事件
-            // 注意：EntityWorld目前没有直接的事件系统，这里通过其他方式监听
+            // 注意：当前项目的事件系统只支持发送，不支持监听
+            // EventBridge 将通过直接调用的方式接收 Entity 系统事件
+            // 外部系统请求将通过现有的 Roguelike 事件系统处理
 
             Log.Info("[RoguelikeEntityEventBridge] 事件监听注册完成");
         }
 
         /// <summary>
-        /// 发送实体创建事件。
+        /// 处理实体创建事件。
+        /// </summary>
+        /// <param name="entityId">实体ID</param>
+        private void OnEntityCreated(int entityId)
+        {
+            var entity = _entityWorld?.GetEntity(entityId);
+            if (entity == null) return;
+
+            try
+            {
+                // 根据实体类型发送相应的事件
+                if (entity.HasComponent<PlayerInputComponent>())
+                {
+                    // 玩家实体创建
+                    ConvertAndSendPlayerEntityCreatedEvent(entity);
+                }
+                else if (entity.HasComponent<EnemyAIComponent>())
+                {
+                    // 敌人实体创建
+                    ConvertAndSendEnemyEntityCreatedEvent(entity);
+                }
+                else if (entity.HasComponent<ProjectileComponent>())
+                {
+                    // 投射物实体创建
+                    ConvertAndSendProjectileEntityCreatedEvent(entity);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理实体创建事件失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 处理实体死亡事件。
+        /// </summary>
+        /// <param name="entityId">实体ID</param>
+        public void OnEntityDeath(int entityId)
+        {
+            var entity = _entityWorld?.GetEntity(entityId);
+            if (entity == null) return;
+
+            try
+            {
+                // 根据实体类型发送相应的事件
+                if (entity.HasComponent<PlayerInputComponent>())
+                {
+                    // 玩家实体死亡
+                    ConvertAndSendPlayerEntityDeathEvent(entity);
+                }
+                else if (entity.HasComponent<EnemyAIComponent>())
+                {
+                    // 敌人实体死亡
+                    ConvertAndSendEnemyEntityDeathEvent(entity);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理实体死亡事件失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 处理实体受伤事件。
+        /// </summary>
+        /// <param name="entityId">实体ID</param>
+        /// <param name="damage">伤害值</param>
+        /// <param name="attackerId">攻击者ID</param>
+        public void OnEntityDamaged(int entityId, float damage, int attackerId)
+        {
+            var entity = _entityWorld?.GetEntity(entityId);
+            if (entity == null) return;
+
+            try
+            {
+                // 发送伤害事件
+                ConvertAndSendDamageEvent(attackerId, entityId, (int)damage);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理实体受伤事件失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 处理实体治疗事件。
+        /// </summary>
+        /// <param name="entityId">实体ID</param>
+        /// <param name="healAmount">治疗量</param>
+        /// <param name="healerId">治疗者ID</param>
+        public void OnEntityHealed(int entityId, float healAmount, int healerId)
+        {
+            var entity = _entityWorld?.GetEntity(entityId);
+            if (entity == null) return;
+
+            try
+            {
+                // 发送治疗事件
+                ConvertAndSendHealEvent(entityId, (int)healAmount);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理实体治疗事件失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 处理外部请求创建敌人事件。
+        /// </summary>
+        /// <param name="enemyType">敌人类型</param>
+        /// <param name="position">位置</param>
+        private void OnRoguelikeEnemySpawnRequested(int enemyType, object position)
+        {
+            try
+            {
+                // 通过 EntityWorld 创建敌人实体
+                var enemyEntity = RoguelikeEntityFactory.CreateEnemy(_entityWorld, enemyType, (UnityEngine.Vector3)position);
+                
+                Log.Debug($"[RoguelikeEntityEventBridge] 响应外部请求创建敌人: {enemyEntity.EntityId}");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理外部请求创建敌人失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 处理外部请求创建投射物事件。
+        /// </summary>
+        /// <param name="ownerId">所有者ID</param>
+        /// <param name="targetId">目标ID</param>
+        /// <param name="projectileType">投射物类型</param>
+        private void OnRoguelikeProjectileCreatedRequested(int ownerId, int targetId, int projectileType)
+        {
+            try
+            {
+                // 通过 ProjectileFactory 创建投射物
+                var ownerEntity = _entityWorld?.GetEntity(ownerId);
+                var targetEntity = _entityWorld?.GetEntity(targetId);
+                
+                if (ownerEntity != null && targetEntity != null)
+                {
+                    // 获取发射者位置
+                    var ownerTransform = ownerEntity.GetComponent<TransformComponent>();
+                    var targetTransform = targetEntity.GetComponent<TransformComponent>();
+                    
+                    if (ownerTransform != null && targetTransform != null)
+                    {
+                        // 计算方向
+                        var direction = (targetTransform.Position - ownerTransform.Position).normalized;
+                        
+                        // 创建投射物
+                        var projectileEntity = RoguelikeProjectileFactory.CreateProjectile(
+                            _entityWorld, ownerId, projectileType, ownerTransform.Position, direction);
+                        
+                        Log.Debug($"[RoguelikeEntityEventBridge] 响应外部请求创建投射物: {projectileEntity.EntityId}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理外部请求创建投射物失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 发送实体创建事件（供外部调用）。
         /// </summary>
         /// <param name="entity">创建的实体</param>
         public void OnEntityCreated(IEntity entity)
@@ -108,7 +273,41 @@ namespace GameLogic.Entity.Roguelike.Integration
         }
 
         /// <summary>
-        /// 发送实体销毁事件。
+        /// 处理实体销毁事件。
+        /// </summary>
+        /// <param name="entityId">实体ID</param>
+        private void OnEntityDestroyed(int entityId)
+        {
+            var entity = _entityWorld?.GetEntity(entityId);
+            if (entity == null) return;
+
+            try
+            {
+                // 根据实体类型发送相应的事件
+                if (entity.HasComponent<PlayerInputComponent>())
+                {
+                    // 玩家实体销毁
+                    ConvertAndSendPlayerEntityDestroyedEvent(entity);
+                }
+                else if (entity.HasComponent<EnemyAIComponent>())
+                {
+                    // 敌人实体销毁
+                    ConvertAndSendEnemyEntityDestroyedEvent(entity);
+                }
+                else if (entity.HasComponent<ProjectileComponent>())
+                {
+                    // 投射物实体销毁
+                    ConvertAndSendProjectileEntityDestroyedEvent(entity);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityEventBridge] 处理实体销毁事件失败: {ex.Message}");
+            }
+        }
+        
+        /// <summary>
+        /// 发送实体销毁事件（供外部调用）。
         /// </summary>
         /// <param name="entity">销毁的实体</param>
         public void OnEntityDestroyed(IEntity entity)
@@ -335,6 +534,53 @@ namespace GameLogic.Entity.Roguelike.Integration
         }
 
         /// <summary>
+        /// 转换并发送玩家实体死亡事件。
+        /// </summary>
+        /// <param name="entity">玩家实体</param>
+        private void ConvertAndSendPlayerEntityDeathEvent(IEntity entity)
+        {
+            // 发送玩家死亡事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikePlayerDead);
+            Log.Debug($"[RoguelikeEntityEventBridge] 玩家实体死亡: ID={entity.EntityId}");
+        }
+        
+        /// <summary>
+        /// 转换并发送敌人实体死亡事件。
+        /// </summary>
+        /// <param name="entity">敌人实体</param>
+        private void ConvertAndSendEnemyEntityDeathEvent(IEntity entity)
+        {
+            // 发送敌人死亡事件
+            // 注意：这里需要获取击杀者ID，可以从实体组件中获取
+            int killerId = 0; // 默认值，实际应该从组件中获取
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeEnemyDead, entity.EntityId, killerId);
+            Log.Debug($"[RoguelikeEntityEventBridge] 敌人实体死亡: ID={entity.EntityId}, 击杀者={killerId}");
+        }
+        
+        /// <summary>
+        /// 转换并发送伤害事件。
+        /// </summary>
+        /// <param name="sourceEntityId">源实体ID</param>
+        /// <param name="targetEntityId">目标实体ID</param>
+        /// <param name="damage">伤害值</param>
+        private void ConvertAndSendDamageEvent(int sourceEntityId, int targetEntityId, int damage)
+        {
+            // 发送伤害事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikeDamageDealt, sourceEntityId, targetEntityId, damage);
+        }
+        
+        /// <summary>
+        /// 转换并发送治疗事件。
+        /// </summary>
+        /// <param name="entityId">实体ID</param>
+        /// <param name="healAmount">治疗量</param>
+        private void ConvertAndSendHealEvent(int entityId, int healAmount)
+        {
+            // 发送治疗事件
+            GameEvent.Send(RoguelikeEventDefined.OnRoguelikePlayerHpChanged, entityId, healAmount, 0);
+        }
+
+        /// <summary>
         /// 清理事件桥接器。
         /// </summary>
         public void Cleanup()
@@ -346,8 +592,8 @@ namespace GameLogic.Entity.Roguelike.Integration
 
             try
             {
-                // 注销事件监听
-                // 注意：EntityWorld目前没有直接的事件系统，这里不需要注销
+                // 注意：当前项目的事件系统只支持发送，不支持监听
+                // 无需注销事件监听
 
                 _entityWorld = null;
                 _isInitialized = false;

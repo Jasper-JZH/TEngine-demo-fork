@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using TEngine;
 using UnityEngine;
+using GameLogic.Entity.Roguelike.Components;
 using GameLogic.Entity.Roguelike.Systems;
+using GameLogic.Entity.Roguelike.Integration;
 
 namespace GameLogic.Entity.Roguelike
 {
@@ -11,6 +13,16 @@ namespace GameLogic.Entity.Roguelike
     /// </summary>
     public static class RoguelikeProjectileFactory
     {
+        private static GameLogic.Entity.Roguelike.Integration.RoguelikeEntityEventBridge _eventBridge;
+        
+        /// <summary>
+        /// 设置 EventBridge 实例。
+        /// </summary>
+        /// <param name="eventBridge">EventBridge 实例</param>
+        public static void SetEventBridge(GameLogic.Entity.Roguelike.Integration.RoguelikeEntityEventBridge eventBridge)
+        {
+            _eventBridge = eventBridge;
+        }
         /// <summary>
         /// 投射物对象池名称。
         /// </summary>
@@ -142,6 +154,18 @@ namespace GameLogic.Entity.Roguelike
             projectileComponent.HomingTurnSpeed = config.HomingTurnSpeed;
             entity.AddComponent(projectileComponent);
 
+            // 添加投射物配置引用组件
+            var configRefComponent = MemoryPool.Acquire<ProjectileConfigRefComponent>();
+            float maxDistance = config.Speed * config.Lifetime; // 根据速度和生命周期计算最大距离
+            configRefComponent.Initialize(
+                configId: config.ProjectileId,
+                speed: config.Speed,
+                maxDistance: maxDistance,
+                collisionRadius: config.CollisionRadius,
+                spawnPosition: position
+            );
+            entity.AddComponent(configRefComponent);
+
             // 添加 Roguelike 角色组件
             var actorComponent = MemoryPool.Acquire<RoguelikeActorComponent>();
             actorComponent.ActorType = RoguelikeActorType.Projectile;
@@ -161,8 +185,10 @@ namespace GameLogic.Entity.Roguelike
             // 创建并绑定 GameObject
             CreateAndBindGameObject((EntityBase)entity, config, position);
 
-            // 发送投射物创建事件
-            GameEvent.Send(GameLogic.Roguelike.RoguelikeEventDefined.OnRoguelikeProjectileCreated, entity.EntityId);
+            // 通过 EventBridge 发送投射物创建事件
+            _eventBridge?.OnEntityCreated((EntityBase)entity);
+            
+            // 发送投射物发射事件
             GameEvent.Send(RoguelikeProjectileEventDefined.OnProjectileFired, entity.EntityId, ownerId);
 
             return (EntityBase)entity;

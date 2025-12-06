@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using TEngine;
 using GameLogic.Entity.Roguelike.Components;
+using GameLogic.Entity.Roguelike.Integration;
+using GameLogic.Roguelike;
 
 namespace GameLogic.Entity.Roguelike.Systems
 {
@@ -12,12 +14,26 @@ namespace GameLogic.Entity.Roguelike.Systems
     public class ProjectileSystem : UpdateSystemBase
     {
         private readonly List<EntityBase> _projectileEntities = new List<EntityBase>();
+        private RoguelikeEntityEventBridge _eventBridge;
         
         /// <summary>
         /// 系统优先级，数值越小越先执行。
         /// 投射物系统应该在移动系统之后、物理系统之前执行，默认设置为200。
         /// </summary>
         public override int Priority => 200;
+
+        /// <summary>
+        /// 初始化系统。
+        /// </summary>
+        /// <param name="world">实体世界</param>
+        public override void Initialize(EntityWorld world)
+        {
+            base.Initialize(world);
+            
+            // 获取 EventBridge 实例
+            // 注意：这里假设 EventBridge 已经在 RoguelikeEntityWorldAdapter 中创建
+            // _eventBridge = world.GetSystem<RoguelikeEntityEventBridge>();
+        }
 
         /// <summary>
         /// 每帧更新。
@@ -58,11 +74,34 @@ namespace GameLogic.Entity.Roguelike.Systems
             var projectile = entity.GetComponent<ProjectileComponent>();
             var transform = entity.GetComponent<TransformComponent>();
             var moveComponent = entity.GetComponent<MoveComponent>();
+            var configRef = entity.GetComponent<ProjectileConfigRefComponent>();
 
             if (projectile == null || transform == null) return;
 
             // 如果已经命中，不再处理
             if (projectile.HasHit) return;
+
+            // 从配置引用组件同步参数到投射物组件（如果存在配置引用）
+            if (configRef != null)
+            {
+                // 使用配置引用的参数覆盖投射物组件的参数
+                projectile.Speed = configRef.Speed;
+                projectile.CollisionRadius = configRef.CollisionRadius;
+                
+                // 更新移动组件的速度
+                if (moveComponent != null)
+                {
+                    moveComponent.Speed = configRef.Speed;
+                }
+                
+                // 检查是否超过最大距离
+                if (configRef.UpdateDistance(transform.Position))
+                {
+                    // 超过最大距离，标记为已命中（将被销毁）
+                    projectile.HasHit = true;
+                    return;
+                }
+            }
 
             // 根据投射物类型处理不同的行为
             switch (projectile.Type)
@@ -265,6 +304,7 @@ namespace GameLogic.Entity.Roguelike.Systems
 
         /// <summary>
         /// 处理命中。
+        /// 构建 DamageComponent 挂载到目标实体上，由 DamageSystem 统一处理伤害应用。
         /// </summary>
         /// <param name="projectileEntity">投射物实体</param>
         /// <param name="projectile">投射物组件</param>
@@ -274,31 +314,37 @@ namespace GameLogic.Entity.Roguelike.Systems
             var targetHealth = targetEntity.GetComponent<HealthComponent>();
             if (targetHealth == null) return;
 
-            // 应用伤害
-            int actualDamage = targetHealth.TakeDamage((int)projectile.Damage);
+            // 如果目标已死亡，不再构建伤害
+            if (targetHealth.IsDead) return;
 
-            // 如果伤害大于0，发送伤害事件
-            if (actualDamage > 0)
+            // 构建 DamageComponent 挂载到目标实体
+            // 如果目标已有未处理的 DamageComponent，先移除旧的
+            if (targetEntity.HasComponent<DamageComponent>())
             {
-                // 发送投射物命中事件
-                GameEvent.Send(RoguelikeProjectileEventDefined.OnProjectileHit,
-                    projectileEntity.EntityId, targetEntity.EntityId, actualDamage);
-
-                // 发送伤害事件
-                GameEvent.Send(RoguelikeCombatEventDefined.OnAttackPerformed,
-                    projectile.OwnerId, targetEntity.EntityId, actualDamage, false);
-
-                // 检查目标是否死亡
-                if (targetHealth.IsDead)
+                var oldDamage = targetEntity.RemoveComponent<DamageComponent>();
+                if (oldDamage != null)
                 {
-                    // 添加死亡标记
-                    targetEntity.AddComponent(new DeadTag());
-                    
-                    // 发送敌人死亡事件
-                    GameEvent.Send(RoguelikeCombatEventDefined.OnEnemyKilled,
-                        projectile.OwnerId, targetEntity.EntityId);
+                    MemoryPool.Release(oldDamage);
                 }
             }
+
+            var damageComponent = MemoryPool.Acquire<DamageComponent>();
+            damageComponent.Initialize(
+                sourceEntityId: projectile.OwnerId,
+                targetEntityId: targetEntity.EntityId,
+                damageValue: projectile.Damage,
+                damageType: 0, // 物理伤害
+                isCritical: false,
+                criticalMultiplier: 2f
+            );
+            targetEntity.AddComponent(damageComponent);
+
+            // 通过 EventBridge 发送投射物命中事件
+            _eventBridge?.OnProjectileHit(projectileEntity.EntityId, targetEntity.EntityId, projectile.Damage);
+
+            // 发送攻击执行事件
+            GameEvent.Send(RoguelikeCombatEventDefined.OnAttackPerformed,
+                projectile.OwnerId, targetEntity.EntityId, (int)projectile.Damage, false);
         }
 
         /// <summary>

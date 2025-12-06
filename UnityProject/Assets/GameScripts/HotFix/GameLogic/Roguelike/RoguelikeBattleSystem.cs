@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using TEngine;
 using GameLogic.Entity;
+using GameLogic.Entity.Roguelike;
 using GameLogic.Entity.Roguelike.Components;
 using GameLogic.Entity.Roguelike.Systems;
 using GameLogic.Entity.Core.Systems;
-// 注意：Integration命名空间暂时注释，因为编译器找不到
-// using GameLogic.Entity.Roguelike.Integration;
+using GameLogic.Entity.Roguelike.Integration;
 
 namespace GameLogic.Roguelike
 {
@@ -18,8 +18,7 @@ namespace GameLogic.Roguelike
     public class RoguelikeBattleSystem : Singleton<RoguelikeBattleSystem>
     {
         private EntityWorld _entityWorld;
-        // private RoguelikeEntityWorldAdapter _entityWorldAdapter;
-        private object _entityWorldAdapter; // 临时使用object类型，避免编译错误
+        private RoguelikeEntityWorldAdapter _entityWorldAdapter;
         private float _gameTime;
         private int _currentWave;
         private int _currentStage;
@@ -64,18 +63,40 @@ namespace GameLogic.Roguelike
         {
             try
             {
-                // 创建实体世界适配器
-                // _entityWorldAdapter = new RoguelikeEntityWorldAdapter();
-                // _entityWorldAdapter.Initialize();
+                // // [DIAGNOSTIC] 检查Integration命名空间可用性
+                // Log.Info("[DIAGNOSTIC] 开始检查Integration命名空间可用性...");
+                // try
+                // {
+                //     var testType = typeof(GameLogic.Entity.Roguelike.Integration.RoguelikeEntityWorldAdapter);
+                //     Log.Info($"[DIAGNOSTIC] Integration命名空间可用，找到类型: {testType.Name}");
+                    
+                //     // 创建实体世界适配器
+                //     _entityWorldAdapter = new RoguelikeEntityWorldAdapter();
+                //     _entityWorldAdapter.Initialize();
+                //     _entityWorld = _entityWorldAdapter.EntityWorld;
+                // }
+                // catch (Exception ex)
+                // {
+                //     Log.Error($"[DIAGNOSTIC] Integration命名空间不可用: {ex.Message}");
+                //     Log.Warning("[DIAGNOSTIC] 使用临时方案：直接创建EntityWorld");
+                    
+                //     // 临时直接创建EntityWorld，等待Integration命名空间问题解决
+                //     _entityWorld = new EntityWorld();
+                //     _entityWorld.Initialize();
+                // }
+
+                // 创建roguelike和entityWorld的适配器
+                _entityWorldAdapter = new RoguelikeEntityWorldAdapter();
+                _entityWorldAdapter.Initialize();
                 
-                // 临时直接创建EntityWorld，等待Integration命名空间问题解决
-                _entityWorld = new EntityWorld();
-                _entityWorld.Initialize();
+                // 获取实体世界引用
+                _entityWorld = _entityWorldAdapter.EntityWorld;
+
                 
                 // 注册系统
                 RegisterSystems();
                 
-                // 获取实体世界引用
+                
                 // _entityWorld = _entityWorldAdapter.EntityWorld;
                 
                 // 注册系统（通过适配器已自动注册，这里保留兼容性）
@@ -115,10 +136,12 @@ namespace GameLogic.Roguelike
             _entityWorld.RegisterSystem<MoveSystem>();
             
             // 注册Roguelike系统
+            _entityWorld.RegisterSystem<RoguelikeStatsSystem>();  // 属性成长系统
             _entityWorld.RegisterSystem<PlayerInputSystem>();
             _entityWorld.RegisterSystem<AutoAttackSystem>();
             _entityWorld.RegisterSystem<EnemyAISystem>();
             _entityWorld.RegisterSystem<ProjectileSystem>();
+            _entityWorld.RegisterSystem<DamageSystem>();  // 伤害系统，统一处理伤害应用
             
             Log.Info("[RoguelikeBattleSystem] 系统注册完成");
         }
@@ -228,11 +251,20 @@ namespace GameLogic.Roguelike
                 // 创建敌人实体
                 var enemyEntity = _entityWorld.CreateEntity();
                 
-                // 添加必要的组件
-                enemyEntity.AddComponent(new TransformComponent());
-                enemyEntity.AddComponent(new MoveComponent());
-                enemyEntity.AddComponent(new HealthComponent());
-                enemyEntity.AddComponent(new GameLogic.Entity.Roguelike.Components.EnemyAIComponent());
+                // [DIAGNOSTIC] 修复内存管理不一致 - 使用MemoryPool创建组件
+                Log.Info("[DIAGNOSTIC] SpawnEnemies使用MemoryPool创建组件 - 内存管理已修复");
+                
+                var transformComponent = MemoryPool.Acquire<TransformComponent>();
+                enemyEntity.AddComponent(transformComponent);
+                
+                var moveComponent = MemoryPool.Acquire<MoveComponent>();
+                enemyEntity.AddComponent(moveComponent);
+                
+                var healthComponent = MemoryPool.Acquire<HealthComponent>();
+                enemyEntity.AddComponent(healthComponent);
+                
+                var enemyAIComponent = MemoryPool.Acquire<GameLogic.Entity.Roguelike.Components.EnemyAIComponent>();
+                enemyEntity.AddComponent(enemyAIComponent);
                 
                 // 设置敌人属性
                 var health = enemyEntity.GetComponent<HealthComponent>();
@@ -282,36 +314,37 @@ namespace GameLogic.Roguelike
 
         /// <summary>
         /// 创建玩家实体。
+        /// 使用 RoguelikeEntityFactory 创建，自动添加 StatsComponent 和 PlayerStatsConfigRefComponent。
         /// </summary>
         /// <returns>玩家实体ID</returns>
         public int CreatePlayerEntity()
         {
-            // 创建玩家实体
-            var playerEntity = _entityWorld.CreateEntity();
+            // 使用工厂创建玩家实体（包含 StatsComponent 和 PlayerStatsConfigRefComponent）
+            var playerEntity = RoguelikeEntityFactory.CreatePlayer(
+                _entityWorld,
+                Vector3.zero,  // 初始位置
+                maxHealth: 100f,
+                attack: 10f,
+                defense: 5f,
+                moveSpeed: 5f
+            );
             
-            // 添加必要的组件
-            playerEntity.AddComponent(new TransformComponent());
-            playerEntity.AddComponent(new MoveComponent());
-            playerEntity.AddComponent(new HealthComponent());
-            playerEntity.AddComponent(new GameLogic.Entity.Roguelike.Components.PlayerInputComponent());
-            playerEntity.AddComponent(new GameLogic.Entity.Roguelike.Components.AutoAttackComponent());
+            // 添加玩家输入组件
+            if (!playerEntity.HasComponent<PlayerInputComponent>())
+            {
+                var inputComponent = MemoryPool.Acquire<PlayerInputComponent>();
+                playerEntity.AddComponent(inputComponent);
+            }
             
-            // 设置玩家属性
-            var health = playerEntity.GetComponent<HealthComponent>();
-            health.MaxHp = 100;
-            health.CurrentHp = health.MaxHp;
-            
-            var move = playerEntity.GetComponent<MoveComponent>();
-            move.Speed = 5f;
-            
-            var autoAttack = playerEntity.GetComponent<GameLogic.Entity.Roguelike.Components.AutoAttackComponent>();
-            autoAttack.AttackRange = 5f;
-            autoAttack.AttackSpeed = 1f;
-            autoAttack.Damage = 10f;
-            
-            // 设置玩家位置
-            var transform = playerEntity.GetComponent<TransformComponent>();
-            transform.Position = Vector3.zero;
+            // 添加自动攻击组件
+            if (!playerEntity.HasComponent<AutoAttackComponent>())
+            {
+                var autoAttack = MemoryPool.Acquire<AutoAttackComponent>();
+                autoAttack.AttackRange = 5f;
+                autoAttack.AttackSpeed = 1f;
+                autoAttack.Damage = 10f;
+                playerEntity.AddComponent(autoAttack);
+            }
             
             // 保存玩家实体ID
             _playerEntityId = playerEntity.EntityId;
@@ -336,10 +369,17 @@ namespace GameLogic.Roguelike
             // 创建投射物实体
             var projectileEntity = _entityWorld.CreateEntity();
             
-            // 添加必要的组件
-            projectileEntity.AddComponent(new TransformComponent());
-            projectileEntity.AddComponent(new MoveComponent());
-            projectileEntity.AddComponent(new GameLogic.Entity.Roguelike.ProjectileComponent());
+            // [DIAGNOSTIC] 修复内存管理不一致 - 使用MemoryPool创建组件
+            Log.Info("[DIAGNOSTIC] CreateProjectileEntity使用MemoryPool创建组件 - 内存管理已修复");
+            
+            var projectileTransform = MemoryPool.Acquire<TransformComponent>();
+            projectileEntity.AddComponent(projectileTransform);
+            
+            var projectileMove = MemoryPool.Acquire<MoveComponent>();
+            projectileEntity.AddComponent(projectileMove);
+            
+            var projectileComponent = MemoryPool.Acquire<GameLogic.Entity.Roguelike.ProjectileComponent>();
+            projectileEntity.AddComponent(projectileComponent);
             
             // 设置投射物属性
             var transform = projectileEntity.GetComponent<TransformComponent>();

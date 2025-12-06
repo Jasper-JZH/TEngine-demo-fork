@@ -129,12 +129,48 @@ namespace GameLogic.Entity.Roguelike.Systems
             // 如果有配置组件，根据配置重新计算属性
             if (playerEntity.TryGetComponent<PlayerStatsConfigRefComponent>(out var playerStatsConfig))
             {
+                // 更新配置组件的当前等级
+                playerStatsConfig.SetCurrentLevel(newLevel);
+                
                 var configStats = playerStatsConfig.GetStatsByLevel(newLevel);
                 statsComponent.Attack = configStats.attack;
                 statsComponent.Defense = configStats.defense;
                 statsComponent.MoveSpeedMultiplier = configStats.moveSpeed / 5f; // 假设基础速度为5
                 
-                Log.Info($"[RoguelikeStatsSystem] 玩家升级到等级 {newLevel}，属性已根据配置更新");
+                // 更新 HealthComponent 的 MaxHp（升级时增加最大生命值）
+                if (playerEntity.TryGetComponent<HealthComponent>(out var healthComponent))
+                {
+                    // 计算新的最大生命值：基础100 + 每级增加20
+                    int newMaxHp = 100 + (newLevel - 1) * 20;
+                    int hpIncrease = newMaxHp - healthComponent.MaxHp;
+                    
+                    healthComponent.MaxHp = newMaxHp;
+                    // 升级时恢复增加的生命值（不强行回满血）
+                    if (hpIncrease > 0)
+                    {
+                        healthComponent.CurrentHp = System.Math.Min(healthComponent.CurrentHp + hpIncrease, newMaxHp);
+                    }
+                    
+                    // 发送生命值变化事件
+                    GameEvent.Send(RoguelikeEventDefined.OnRoguelikePlayerHpChanged,
+                        healthComponent.CurrentHp, healthComponent.MaxHp);
+                }
+                
+                // 更新 MoveComponent 的速度
+                if (playerEntity.TryGetComponent<MoveComponent>(out var moveComponent))
+                {
+                    moveComponent.Speed = configStats.moveSpeed;
+                }
+                
+                // 更新 CombatComponent 的攻击力和防御力
+                if (playerEntity.TryGetComponent<CombatComponent>(out var combatComponent))
+                {
+                    combatComponent.BaseAttack = configStats.attack;
+                    combatComponent.BaseDefense = configStats.defense;
+                }
+                
+                Log.Info($"[RoguelikeStatsSystem] 玩家升级到等级 {newLevel}，属性已根据配置更新: " +
+                    $"Attack={configStats.attack:F1}, Defense={configStats.defense:F1}, MoveSpeed={configStats.moveSpeed:F1}");
             }
             
             // 发送升级事件

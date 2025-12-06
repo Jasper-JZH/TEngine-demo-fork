@@ -46,7 +46,11 @@ namespace GameLogic.Entity.Roguelike.Integration
 
                 // 创建事件桥接器
                 _eventBridge = new RoguelikeEntityEventBridge();
-                _eventBridge.Initialize(_entityWorld);
+                _eventBridge.Initialize(_entityWorld);  
+                
+                // 设置 EventBridge 到各个 Factory
+                RoguelikeEntityFactory.SetEventBridge(_eventBridge);
+                RoguelikeProjectileFactory.SetEventBridge(_eventBridge);
 
                 // 注册所有核心系统
                 RegisterCoreSystems();
@@ -59,6 +63,9 @@ namespace GameLogic.Entity.Roguelike.Integration
 
                 // 初始化所有系统
                 InitializeSystems();
+
+                // 注入 EventBridge 到各个 System
+                InjectEventBridgeToSystems();
 
                 _isInitialized = true;
                 Log.Info("[RoguelikeEntityWorldAdapter] 适配器初始化完成");
@@ -82,14 +89,16 @@ namespace GameLogic.Entity.Roguelike.Integration
                 return;
             }
 
-            // 注册实体清理系统
+            // [DIAGNOSTIC] 注册核心系统
+            Log.Info("[DIAGNOSTIC] 开始注册核心系统...");
             _entityWorld.RegisterSystem<EntityCleanupSystem>();
-
-            // 注册变换同步系统
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(EntityCleanupSystem)}");
+            
             _entityWorld.RegisterSystem<TransformSyncSystem>();
-
-            // 注册移动系统
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(TransformSyncSystem)}");
+            
             _entityWorld.RegisterSystem<MoveSystem>();
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(MoveSystem)}");
 
             Log.Info("[RoguelikeEntityWorldAdapter] 核心系统注册完成");
         }
@@ -105,17 +114,19 @@ namespace GameLogic.Entity.Roguelike.Integration
                 return;
             }
 
-            // 注册玩家输入系统
+            // [DIAGNOSTIC] 注册业务系统
+            Log.Info("[DIAGNOSTIC] 开始注册业务系统...");
             _entityWorld.RegisterSystem<PlayerInputSystem>();
-
-            // 注册自动攻击系统
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(PlayerInputSystem)}");
+            
             _entityWorld.RegisterSystem<AutoAttackSystem>();
-
-            // 注册敌人AI系统
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(AutoAttackSystem)}");
+            
             _entityWorld.RegisterSystem<EnemyAISystem>();
-
-            // 注册投射物系统
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(EnemyAISystem)}");
+            
             _entityWorld.RegisterSystem<ProjectileSystem>();
+            Log.Info($"[DIAGNOSTIC] 已注册系统: {nameof(ProjectileSystem)}");
 
             Log.Info("[RoguelikeEntityWorldAdapter] 业务系统注册完成");
         }
@@ -171,6 +182,43 @@ namespace GameLogic.Entity.Roguelike.Integration
             // 这里可以添加额外的初始化逻辑
 
             Log.Info("[RoguelikeEntityWorldAdapter] 系统初始化完成");
+        }
+
+        /// <summary>
+        /// 注入 EventBridge 到各个 System。
+        /// </summary>
+        private void InjectEventBridgeToSystems()
+        {
+            if (_entityWorld == null || _eventBridge == null)
+            {
+                Log.Error("[RoguelikeEntityWorldAdapter] EntityWorld或EventBridge为空，无法注入依赖");
+                return;
+            }
+
+            try
+            {
+                // 获取所有已注册的系统
+                var allSystems = _entityWorld.GetAllSystems();
+                int injectedCount = 0;
+
+                foreach (var system in allSystems)
+                {
+                    if (system is GameLogic.Entity.SystemBase systemBase)
+                    {
+                        // 注入 EventBridge
+                        systemBase.SetEventBridge(_eventBridge);
+                        injectedCount++;
+                        Log.Debug($"[RoguelikeEntityWorldAdapter] 已向系统 {system.GetType().Name} 注入 EventBridge");
+                    }
+                }
+
+                Log.Info($"[RoguelikeEntityWorldAdapter] EventBridge依赖注入完成，共注入到 {injectedCount} 个系统");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[RoguelikeEntityWorldAdapter] EventBridge依赖注入失败: {ex.Message}");
+                throw;
+            }
         }
 
         /// <summary>

@@ -142,6 +142,7 @@ namespace GameLogic.Entity.Roguelike.Systems
 
         /// <summary>
         /// 执行攻击。
+        /// 构建 DamageComponent 挂载到目标实体上，由 DamageSystem 统一处理伤害应用。
         /// </summary>
         /// <param name="attacker">攻击者实体</param>
         /// <param name="targetId">目标实体ID</param>
@@ -155,33 +156,40 @@ namespace GameLogic.Entity.Roguelike.Systems
             var targetTransform = target.GetComponent<TransformComponent>();
             var targetHealth = target.GetComponent<HealthComponent>();
 
-            if (autoAttack == null || attackerTransform == null || 
+            if (autoAttack == null || attackerTransform == null ||
                 targetTransform == null || targetHealth == null) return;
+
+            // 如果目标已死亡，不再构建伤害
+            if (targetHealth.IsDead) return;
 
             // 计算伤害
             float damage = autoAttack.Damage;
 
-            // 应用伤害
-            int actualDamage = targetHealth.TakeDamage((int)damage);
-
-            // 如果伤害大于0，发送伤害事件
-            if (actualDamage > 0)
+            // 构建 DamageComponent 挂载到目标实体
+            // 如果目标已有未处理的 DamageComponent，先移除旧的
+            if (target.HasComponent<DamageComponent>())
             {
-                // 发送伤害事件
-                GameEvent.Send(RoguelikeEventDefined.OnRoguelikeDamageDealt, 
-                    attacker.EntityId, targetId, actualDamage);
-
-                // 检查目标是否死亡
-                if (targetHealth.IsDead)
+                var oldDamage = target.RemoveComponent<DamageComponent>();
+                if (oldDamage != null)
                 {
-                    // 添加死亡标记
-                    target.AddComponent(MemoryPool.Acquire<DeadTag>());
-                   
-                    // 发送敌人死亡事件
-                    GameEvent.Send(RoguelikeEventDefined.OnRoguelikeEnemyDead,
-                        target.EntityId, attacker.EntityId);
+                    MemoryPool.Release(oldDamage);
                 }
             }
+
+            var damageComponent = MemoryPool.Acquire<DamageComponent>();
+            damageComponent.Initialize(
+                sourceEntityId: attacker.EntityId,
+                targetEntityId: targetId,
+                damageValue: damage,
+                damageType: 0, // 物理伤害
+                isCritical: false,
+                criticalMultiplier: 2f
+            );
+            target.AddComponent(damageComponent);
+
+            // 发送攻击执行事件（用于音效、动画等）
+            GameEvent.Send(RoguelikeCombatEventDefined.OnAttackPerformed,
+                attacker.EntityId, targetId, (int)damage, false);
         }
 
         /// <summary>
