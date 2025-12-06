@@ -1,10 +1,12 @@
+using TEngine;
+
 namespace GameLogic.Entity
 {
     /// <summary>
     /// 归属关系组件。
     /// 表示实体间的归属关系。
     /// </summary>
-    public class OwnerComponent : ComponentBase
+    public class OwnerComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 拥有者实体ID。

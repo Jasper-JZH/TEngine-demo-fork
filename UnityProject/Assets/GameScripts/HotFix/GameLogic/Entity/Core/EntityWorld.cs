@@ -423,6 +423,8 @@ namespace GameLogic.Entity
 
             Log.Info("[EntityWorld] 开始清理");
 
+            Log.Info("[EntityWorld] 开始清理");
+
             // 清理所有系统
             foreach (var system in _systems)
             {

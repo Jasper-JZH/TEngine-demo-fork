@@ -1,4 +1,5 @@
 using UnityEngine;
+using TEngine;
 
 namespace GameLogic.Entity.Roguelike
 {
@@ -32,7 +33,7 @@ namespace GameLogic.Entity.Roguelike
     /// 投射物组件。
     /// 存储投射物的特有属性。
     /// </summary>
-    public class ProjectileComponent : ComponentBase
+    public class ProjectileComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 投射物类型。

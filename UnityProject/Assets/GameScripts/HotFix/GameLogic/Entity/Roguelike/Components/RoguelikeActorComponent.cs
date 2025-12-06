@@ -1,3 +1,5 @@
+using TEngine;
+
 namespace GameLogic.Entity.Roguelike
 {
     /// <summary>
@@ -17,7 +19,7 @@ namespace GameLogic.Entity.Roguelike
     /// Roguelike 角色组件。
     /// 标识实体在 Roguelike 游戏中的角色类型和基础属性。
     /// </summary>
-    public class RoguelikeActorComponent : ComponentBase
+    public class RoguelikeActorComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 角色类型。

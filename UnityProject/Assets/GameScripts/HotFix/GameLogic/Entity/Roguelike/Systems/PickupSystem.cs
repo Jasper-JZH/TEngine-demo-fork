@@ -169,7 +169,7 @@ namespace GameLogic.Entity.Roguelike.Systems
             else
             {
                 // 方法2：添加一个过期的LifetimeComponent
-                var newLifetimeComponent = new LifetimeComponent();
+                var newLifetimeComponent = MemoryPool.Acquire<LifetimeComponent>();
                 newLifetimeComponent.SetLifetime(0f);
                 pickupEntity.AddComponent(newLifetimeComponent);
             }

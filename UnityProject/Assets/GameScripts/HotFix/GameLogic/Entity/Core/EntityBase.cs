@@ -140,6 +140,7 @@ namespace GameLogic.Entity
             if (_components.TryGetValue(componentType, out var component))
             {
                 _components.Remove(componentType);
+                
                 return component as T;
             }
             return null;
@@ -170,6 +171,7 @@ namespace GameLogic.Entity
             _entityType = 0;
             _isAlive = false;
             _ownerWorld = null;
+            
         }
     }
 }

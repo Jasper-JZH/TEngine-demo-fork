@@ -102,15 +102,15 @@ namespace GameLogic.Entity.Roguelike.Integration
 
             // 创建玩家实体
             var playerEntity = _testWorld.CreateEntity();
-            playerEntity.AddComponent(new StatsComponent());
-            playerEntity.AddComponent(new TransformComponent());
+            playerEntity.AddComponent(MemoryPool.Acquire<StatsComponent>());
+            playerEntity.AddComponent(MemoryPool.Acquire<TransformComponent>());
             
             var playerTransform = playerEntity.GetComponent<TransformComponent>();
             playerTransform.Position = Vector3.zero;
 
             // 创建拾取物实体
             var pickupEntity = _testWorld.CreateEntity();
-            var pickupComponent = new PickupComponent();
+            var pickupComponent = MemoryPool.Acquire<PickupComponent>();
             pickupComponent.Initialize(PickupComponent.PickupType.Experience, 50f, 2f, false, Vector3.one);
             pickupEntity.AddComponent(pickupComponent);
             
@@ -145,12 +145,12 @@ namespace GameLogic.Entity.Roguelike.Integration
 
             // 创建玩家实体
             var playerEntity = _testWorld.CreateEntity();
-            var statsComponent = new StatsComponent();
+            var statsComponent = MemoryPool.Acquire<StatsComponent>();
             playerEntity.AddComponent(statsComponent);
-            playerEntity.AddComponent(new TransformComponent());
+            playerEntity.AddComponent(MemoryPool.Acquire<TransformComponent>());
 
             // 添加配置组件
-            var configComponent = new PlayerStatsConfigRefComponent();
+            var configComponent = MemoryPool.Acquire<PlayerStatsConfigRefComponent>();
             configComponent.Initialize(1, 10f, 5f, 5f, 0.1f, 1);
             playerEntity.AddComponent(configComponent);
 

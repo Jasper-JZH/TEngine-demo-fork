@@ -1,4 +1,5 @@
 using UnityEngine;
+using TEngine;
 
 namespace GameLogic.Entity
 {
@@ -6,7 +7,7 @@ namespace GameLogic.Entity
     /// 渲染句柄组件。
     /// 管理实体与Unity GameObject的关联。
     /// </summary>
-    public class RenderHandleComponent : ComponentBase
+    public class RenderHandleComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// Unity GameObject引用。

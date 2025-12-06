@@ -101,11 +101,11 @@
 //             var playerEntity = _entityWorldAdapter.CreateEntity(1);
 //             if (playerEntity != null)
 //             {
-//                 playerEntity.AddComponent(new TransformComponent());
-//                 playerEntity.AddComponent(new MoveComponent());
-//                 playerEntity.AddComponent(new HealthComponent());
-//                 playerEntity.AddComponent(new PlayerInputComponent());
-//                 playerEntity.AddComponent(new AutoAttackComponent());
+//                 playerEntity.AddComponent(MemoryPool.Acquire<TransformComponent>());
+//                 playerEntity.AddComponent(MemoryPool.Acquire<MoveComponent>());
+//                 playerEntity.AddComponent(MemoryPool.Acquire<HealthComponent>());
+//                 playerEntity.AddComponent(MemoryPool.Acquire<PlayerInputComponent>());
+//                 playerEntity.AddComponent(MemoryPool.Acquire<AutoAttackComponent>());
                 
 //                 // 设置玩家属性
 //                 var health = playerEntity.GetComponent<HealthComponent>();
@@ -125,10 +125,10 @@
 //             var enemyEntity = _entityWorldAdapter.CreateEntity(2);
 //             if (enemyEntity != null)
 //             {
-//                 enemyEntity.AddComponent(new TransformComponent());
-//                 enemyEntity.AddComponent(new MoveComponent());
-//                 enemyEntity.AddComponent(new HealthComponent());
-//                 enemyEntity.AddComponent(new EnemyAIComponent());
+//                 enemyEntity.AddComponent(MemoryPool.Acquire<TransformComponent>());
+//                 enemyEntity.AddComponent(MemoryPool.Acquire<MoveComponent>());
+//                 enemyEntity.AddComponent(MemoryPool.Acquire<HealthComponent>());
+//                 enemyEntity.AddComponent(MemoryPool.Acquire<EnemyAIComponent>());
                 
 //                 // 设置敌人属性
 //                 var health = enemyEntity.GetComponent<HealthComponent>();
@@ -148,9 +148,9 @@
 //             var projectileEntity = _entityWorldAdapter.CreateEntity(3);
 //             if (projectileEntity != null)
 //             {
-//                 projectileEntity.AddComponent(new TransformComponent());
-//                 projectileEntity.AddComponent(new MoveComponent());
-//                 projectileEntity.AddComponent(new ProjectileComponent());
+//                 projectileEntity.AddComponent(MemoryPool.Acquire<TransformComponent>());
+//                 projectileEntity.AddComponent(MemoryPool.Acquire<MoveComponent>());
+//                 projectileEntity.AddComponent(MemoryPool.Acquire<ProjectileComponent>());
                 
 //                 // 设置投射物属性
 //                 var transform = projectileEntity.GetComponent<TransformComponent>();

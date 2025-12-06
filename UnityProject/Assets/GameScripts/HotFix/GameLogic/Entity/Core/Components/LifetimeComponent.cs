@@ -1,10 +1,12 @@
+using TEngine;
+
 namespace GameLogic.Entity
 {
     /// <summary>
     /// 生命周期组件。
     /// 用于控制实体的存活时间（如投射物、临时效果等）。
     /// </summary>
-    public class LifetimeComponent : ComponentBase
+    public class LifetimeComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 剩余存活时间（秒）。

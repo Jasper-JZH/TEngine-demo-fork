@@ -1,4 +1,5 @@
 using UnityEngine;
+using TEngine;
 
 namespace GameLogic.Entity
 {
@@ -6,7 +7,7 @@ namespace GameLogic.Entity
     /// 变换组件。
     /// 存储实体的位置、旋转和缩放信息。
     /// </summary>
-    public class TransformComponent : ComponentBase
+    public class TransformComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 位置。

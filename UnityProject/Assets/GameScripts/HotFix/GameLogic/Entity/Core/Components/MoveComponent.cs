@@ -1,4 +1,5 @@
 using UnityEngine;
+using TEngine;
 
 namespace GameLogic.Entity
 {
@@ -6,7 +7,7 @@ namespace GameLogic.Entity
     /// 移动组件。
     /// 存储实体的移动相关数据。
     /// </summary>
-    public class MoveComponent : ComponentBase
+    public class MoveComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 当前速度向量。

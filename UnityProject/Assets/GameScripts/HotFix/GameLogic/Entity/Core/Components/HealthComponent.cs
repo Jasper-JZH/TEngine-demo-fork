@@ -1,10 +1,12 @@
+using TEngine;
+
 namespace GameLogic.Entity
 {
     /// <summary>
     /// 生命值组件。
     /// 存储实体的生命值相关数据。
     /// </summary>
-    public class HealthComponent : ComponentBase
+    public class HealthComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 当前生命值。

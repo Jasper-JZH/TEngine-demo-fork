@@ -1,10 +1,12 @@
+using TEngine;
+
 namespace GameLogic.Entity.Roguelike
 {
     /// <summary>
     /// 战斗组件。
     /// 存储实体的战斗相关属性（攻击力、防御力、暴击等）。
     /// </summary>
-    public class CombatComponent : ComponentBase
+    public class CombatComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 基础攻击力。

@@ -1,10 +1,12 @@
+using TEngine;
+
 namespace GameLogic.Entity
 {
     /// <summary>
     /// 属性组件。
     /// 存储等级、经验、攻击力等属性。
     /// </summary>
-    public class StatsComponent : ComponentBase
+    public class StatsComponent : ComponentBase, IMemory
     {
         /// <summary>
         /// 当前等级。
